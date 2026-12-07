@@ -1,0 +1,43 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://your-backend.onrender.com/:path*"
+    },
+    {
+      "source": "/blog",
+      "destination": "https://your-backend.onrender.com/shop/blog"
+    },
+    {
+      "source": "/blog/:slug",
+      "destination": "https://your-backend.onrender.com/shop/blog/:slug"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "https://your-backend.onrender.com/shop/sitemap.xml?biz=shop"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "https://your-backend.onrender.com/shop/robots.txt?biz=shop"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        }
+      ]
+    }
+  ]
+}

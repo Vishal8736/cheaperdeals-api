@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}Guide - AIO Autonomous Business Framework{% endblock %}
+{% block livemode %}off{% endblock %}
+{% block content %}
+<div class="mb-5"><h1 class="display text-3xl font-extrabold">AIO Autonomous Business Framework ka poora Guide</h1>
+  <p class="muted mt-1 max-w-[75ch]">Ye project kya hai, kaise chalta hai, har page kya karta hai aur kaise use karna hai: sab Hinglish mein. Version {{ version }}.</p></div>
+<nav class="panel mb-6" aria-label="Guide contents"><div class="panel-b"><ol class="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-1 text-sm list-decimal pl-5">
+  <li><a href="#what">Ye project kya hai</a></li><li><a href="#flow">Order ka safar</a></li><li><a href="#start">Pehli baar start karna</a></li><li><a href="#pages">Har page ka kaam</a></li>
+  <li><a href="#agents">Agents (robots)</a></li><li><a href="#orders">Orders, approval, rehearsal</a></li><li><a href="#strategy">Strategy: jaha mehenga wahan becho</a></li>
+  <li><a href="#cj">CJ Dropshipping connect karna</a></li><li><a href="#website">Apni website (Vercel + Render)</a></li><li><a href="#pricewatch">Price watch (eBay)</a></li><li><a href="#money">Risk, Returns, Money</a></li><li><a href="#multi">Multi-country</a></li><li><a href="#security">Security: 2FA aur users</a></li>
+  <li><a href="#system">System, backup, heartbeat, API</a></li><li><a href="#vps">VPS par 24x7</a></li><li><a href="#golive">Live jaane ka checklist</a></li><li><a href="#faq">Problem aaye to (FAQ)</a></li><li><a href="#words">Shabdkosh</a></li><li><a href="#limits">Sach: kya nahi hai</a></li></ol></div></nav>
+
+<div class="grid gap-6 max-w-[88ch]">
+<section class="panel" id="what"><div class="panel-h"><h2 class="display text-lg font-bold">1. Ye project kya hai</h2></div><div class="panel-b grid gap-2">
+  <p><b>AIO Autonomous Business Framework</b> ek free, self-hosted dropshipping automation hai. Tum apna store chalate ho, supplier ka maal customer ko seedha bhejwate ho, aur beech ka kaam (order lena, supplier ko dena, tracking, price, stock) ye khud karta hai.</p>
+  <p>Ye tumhare PC (Windows) par bhi chalta hai aur VPS par 24x7 bhi. Kisi paid service ki zarurat nahi. Tumhara data tumhare apne computer/server par rehta hai.</p>
+  <p>Dropshipping ka matlab: stock tumhare paas nahi hota. Customer order karta hai, tum supplier se wahi maal customer ke address par bhijwate ho. Fayda = bechne ka price minus supplier ka price.</p></div></section>
+
+<section class="panel" id="flow"><div class="panel-h"><h2 class="display text-lg font-bold">2. Ek order ka safar</h2></div><div class="panel-b grid gap-2">
+  <ol class="list-decimal pl-5 grid gap-1"><li>Customer tumhare store par order karta aur paise deta hai. Store ye order AIO Autonomous Business Framework ko bhejta hai (webhook), ya <b>Missed-order sweep</b> agent khud utha leta hai.</li>
+  <li><b>Risk check</b>: fake email, adhura address, freight forwarder, bahut bada order... score banta hai. Zyada score = approval mein ruk jata hai.</li>
+  <li><b>Margin guard</b>: agar profit minimum margin se kam hai to order ruk jata hai (loss mein nahi bechte).</li>
+  <li>Bada order ya risky order: <b>Approvals</b> mein tumhari haan ka intezaar.</li>
+  <li>Order supplier ko jata hai (CJ API se). <b>Rehearsal (DRY-RUN) ON</b> ho to sirf nakli, asli order nahi jata.</li>
+  <li><b>Tracking</b> agent supplier se tracking number laata hai, store par note daalta hai, customer ko email (agar ON) bhejta hai.</li>
+  <li>Delivered hone par order complete. <b>Money</b> mein uska asli profit dikhta hai.</li></ol></div></section>
+
+<section class="panel" id="start"><div class="panel-h"><h2 class="display text-lg font-bold">3. Pehli baar start karna</h2></div><div class="panel-b grid gap-2">
+  <p><b>Windows:</b> project folder mein <code>run_local.bat</code> par double-click karo. Python 3.11+ chahiye (python.org se, "Add to PATH" tick karke). Pehli baar thoda time lagta hai. Terminal mein URL, username aur password dikhega. Browser khud khulega.</p>
+  <p><b>Login:</b> terminal mein jo username/password dikha wahi use karo. Password bhool gaye to <code>python scripts\local_run.py --reset-password</code>.</p>
+  <p><b>Pehle 10 minute:</b> Website &rarr; Website jodo mein CJ key ek baar daalo &rarr; Catalog se 1-2 product import karo &rarr; Start dabao (Rehearsal mode ON rehta hai, asli order CJ ko nahi jata) &rarr; Agents page par dekho kaam ho raha hai.</p>
+  <p>Dashboard par <b>Setup checklist</b> dikhta hai: ek-ek step jo abhi baaki hai.</p></div></section>
+
+<section class="panel" id="pages"><div class="panel-h"><h2 class="display text-lg font-bold">4. Har page ka kaam</h2></div><div class="panel-b">
+  <dl class="grid gap-2 text-sm">
+  <div><dt><b>Dashboard</b></dt><dd class="muted">Aaj ki halat: orders, alerts, checklist.</dd></div>
+  <div><dt><b>Agents</b></dt><dd class="muted">Live dikhta hai kaun sa robot kya kar raha hai, kab chala, kitna kaam kiya.</dd></div>
+  <div><dt><b>Orders</b></dt><dd class="muted">Saare orders. Ek order kholo: status, tracking, seller ko update, note, shipping cost, invoice, WhatsApp, return.</dd></div>
+  <div><dt><b>Stats</b></dt><dd class="muted">Kaun sa product aur supplier achha chal raha, dead stock.</dd></div>
+  <div><dt><b>Strategy</b></dt><dd class="muted">Dusre desh ka mehenga price dekh kar apna price lagana.</dd></div>
+  <div><dt><b>Approvals</b></dt><dd class="muted">Jo orders tumhari haan maang rahe hain.</dd></div>
+  <div><dt><b>Risk check / Money / Returns</b></dt><dd class="muted">Fraud rokna, asli profit dekhna, return aur refund track karna.</dd></div>
+  <div><dt><b>Products / Import products</b></dt><dd class="muted">Apne products, bulk actions, aur supplier catalog se import.</dd></div>
+  <div><dt><b>Email</b></dt><dd class="muted">Apna mailbox (Gmail etc.) jodo. Phir tum ya AI kisi bhi customer/company ko apne email se mail bhej sakte ho. AI sirf draft likhta hai, jab tak tum "AI bina review ke bheje" on na karo. Roz ki limit lagi hai.</dd></div>
+  <div><dt><b>Connect</b></dt><dd class="muted">Supplier/store jodna (CJ supplier; Shopify/WooCommerce ya apni website).</dd></div>
+  <div><dt><b>Alerts / System / Users / Settings</b></dt><dd class="muted">Dikkatein, health, backup, team, global rules.</dd></div></dl></div></section>
+
+<section class="panel" id="agents"><div class="panel-h"><h2 class="display text-lg font-bold">5. Agents (robots)</h2></div><div class="panel-b grid gap-2 text-sm">
+  <p>Agent matlab ek chhota robot jo ek kaam baar-baar karta hai. Windows par ye app ke andar chalte hain (n8n nahi chahiye).</p>
+  <ul class="list-disc pl-5 grid gap-1"><li><b>Router</b> (har 20 sec): naye orders ko check karke supplier ko deta hai.</li><li><b>Sweeper</b> (5 min): store mein jo order miss ho gaya use pakadta hai.</li>
+  <li><b>Tracking</b> (2 min): tracking laata hai, customer ko batata hai.</li><li><b>Stock</b> (30 min): supplier ka stock/price check (saare suppliers ek saath), nuksan wala product chhupata hai, backup supplier par switch.</li>
+  <li><b>Reconciler</b> (6 ghante): store aur supplier ke records match karta hai.</li><li><b>Strategist</b> (6 ghante): market price dekh kar price lagata hai.</li>
+  <li><b>Scout</b> (6 ghante + price watch 12 ghante): eBay prices (price watch).</li><li><b>Reporter</b>: roz ki report, backup, heartbeat.</li></ul>
+  <p>Sab ko ek button se rokne ke liye <b>Pause (kill switch)</b> upar hai.</p></div></section>
+
+<section class="panel" id="orders"><div class="panel-h"><h2 class="display text-lg font-bold">6. Orders, approval, rehearsal</h2></div><div class="panel-b grid gap-2 text-sm">
+  <p><b>Rehearsal (DRY-RUN):</b> default ON. Order andar aata hai par supplier ko asli order nahi jata. Jab tak system par bharosa na ho, ON rakho. Settings mein band hota hai.</p>
+  <p><b>Approval threshold:</b> is amount ya usse bade order tumhari haan ke bina nahi jate. 0 = band.</p>
+  <p><b>Minimum margin:</b> isse kam profit wale order block. Daily order cap bhi hai (ek din mein max kitne order).</p>
+  <p><b>Retry:</b> supplier error ho to 2, 4, 8, 16, 32 minute baad dobara. Phir bhi fail = "needs you" mein, Alerts mein dikhega.</p>
+  <p><b>Customer tracking page:</b> har order ka ek link <code>/track/&lt;token&gt;</code> hota hai jo customer ko de sakte ho.</p></div></section>
+
+<section class="panel" id="strategy"><div class="panel-h"><h2 class="display text-lg font-bold">7. Strategy: jaha mehenga wahan becho</h2></div><div class="panel-b grid gap-2 text-sm">
+  <p><b>Example:</b> pankha supplier se $24 ka. US mein shelf price $2000. 25% undercut = $1500. Agent product ko $1500 par lagata hai aur supplier India se ship karta hai. Bich ka kharcha (shipping, duty, VAT, fee) hisaab mein pehle se jud jata hai.</p>
+  <ol class="list-decimal pl-5 grid gap-1"><li><b>Markets</b> tab mein desh ke shipping/duty/tax numbers apne asli numbers se badlo (seed numbers sirf andaaza hain).</li>
+  <li>Exchange rate <b>confirm</b> karo (autopilot unconfirmed rate par kaam nahi karta).</li><li>Product ke liye us desh ka price daalo (haath se, CSV, ya Price watch se).</li>
+  <li><b>Analyse now</b> dabao. Status: viable (faydemand), not viable, needs check (shak wala price), stale (purana), needs rate.</li>
+  <li>Pehle <b>Suggest only</b> mode mein dekho. Bharosa ho to <b>Autopilot</b> ON karo.</li></ol>
+  <p><b>Safety:</b> floor price (isse neeche kabhi nahi), minimum profit %, minimum gap, price kitne din purana chalega, sanity ratio (bahut bada price human check ke liye ruka rehta hai).</p></div></section>
+
+
+<section class="panel" id="cj"><div class="panel-h"><h2 class="display text-lg font-bold">CJ Dropshipping connect karna (2 minute)</h2></div><div class="panel-b grid gap-2 text-sm">
+  <ol class="list-decimal pl-5 grid gap-1">
+  <li>CJ account &rarr; Authorization (API) page &rarr; <b>Generate API Key</b>. Key <code>CJxxxx@api@...</code> jaisi dikhti hai.</li>
+  <li>AIO Autonomous Business Framework &rarr; Connect &rarr; upar CJ wale box mein key paste karo &rarr; "Jodo aur default banao". Koi Authorize nahi, token apne aap renew hota hai.</li>
+  <li>Orders CJ ke <b>wallet balance</b> se pay hote hain: CJ account mein thoda balance rakho. Pehle Rehearsal (DRY-RUN) ON rakho.</li></ol></div></section>
+<section class="panel" id="website"><div class="panel-h"><h2 class="display text-lg font-bold">Apni website: Vercel (front) + Render (backend)</h2></div><div class="panel-b grid gap-2 text-sm">
+  <p>Menu &rarr; <b>Website</b> page par products ka live preview, order payment, aur deploy ke steps hain. Poora guide: <code>docs/WEBSITE_DEPLOY.md</code>.</p></div></section>
+
+<section class="panel" id="business-switchboard"><div class="panel-h"><h2 class="display text-lg font-bold">Businesses aur Print-on-demand (v20)</h2></div><div class="panel-b grid gap-2 text-sm">
+  <p><a class="underline" href="/business">Business switchboard</a> par affiliate, print-on-demand, dropship aur ebook ka alag ON/OFF hai. Tick karke ek saath Start/Stop karo; band business ke sirf apne agents sote hain. Website 2 merged sites mein hai (v24.11): <b>Shop</b> (dropship + print-on-demand, ek hi cart/checkout) aur <b>Content</b> (affiliate + ebook, dono content/blog-traffic se chalte hain, cart nahi) - business page ke niche dono ke <b>Deploy</b> button hain (Vercel CLI se alag-alag project banta hai).</p>
+  <ol class="list-decimal pl-5 grid gap-1"><li><a class="underline" href="/programs">Programs</a> par Printful ya Printify jodo (API token).</li>
+  <li><a class="underline" href="/pod">Print-on-demand</a> page par niche aur product types chuno (t-shirt, hoodie, mug, phone case, poster, tote, bottle, mouse pad, sticker).</li>
+  <li>POD business ON karke Start dabao: agent roz limit tak designs banata hai, supplier ki API se products banwata hai aur sahi margin par store par lagata hai.</li></ol>
+  <p class="muted">Sach: designs text/typography hote hain, code se bane (AI photo nahi). Brand, character, celebrity wale shabd khud hat jaate hain. Printful/Printify ke API calls yaad se likhe hain aur asli account par chale nahi.</p>
+</div></section>
+<section class="panel" id="ebook-business"><div class="panel-h"><h2 class="display text-lg font-bold">Ebook business (v21)</h2></div><div class="panel-b grid gap-2 text-sm">
+  <ol class="list-decimal pl-5 grid gap-1"><li><a class="underline" href="/business">Business switchboard</a> par Ebook ON karo, phir menu mein <a class="underline" href="/ebook">Ebook business</a> kholo.</li>
+  <li>Ebook banao: <b>AI se</b> (AI page par model jodna zaroori), <b>printable planner</b> (bina AI), ya <b>apna text / PDF</b>. PDF aur cover khud bante hain.</li>
+  <li>Naya ebook <b>draft</b> rehta hai: PDF dekho, theek ho to "List karo". (Auto-list chalu karoge to bina dekhe lagta hai.)</li>
+  <li>Customer <code>/ebooks.html</code> par kharidta hai (Content merged site par shop ke header se "Ebooks" link se, ya <code>storefront-sites/content</code> se seedha). UPI/manual mein bank dekh kar "Mark paid" dabao; Razorpay mein khud confirm hota hai. Paid hote hi download link khulta hai (email set ho to mail bhi jaati hai).</li></ol>
+  <p class="muted">Sach: AI ka likha pehla draft hai, khud padho. Bina AI ke sirf planner/tracker ban sakte hain. Payment/AI/email asli account par chale nahi, fake network se test hue hain. Ebook bechne par tax/GST ke niyam tumhari zimmedari hain.</p>
+</div></section>
+<section class="panel" id="v24"><div class="panel-h"><h2 class="display text-lg font-bold">SEO, video script, ads draft, analytics, Hindi/English, restore (v24)</h2></div><div class="panel-b grid gap-2 text-sm">
+    <p><b>SEO score</b>: Traffic page par har post ke aage 0-100 score (hover karke tips padho). Rule-based hai, Google ranking ka guarantee nahi.</p>
+    <p><b>Video scripts</b> (menu Video): Reels/Shorts ke liye hook+script+caption+hashtags, sirf text. Video khud banao/post karo.</p>
+    <p><b>Ads draft</b> (menu Ads): headline/body/budget ka sujhaav, CSV export. Kisi ad account se juda nahi, kabhi khud kharch nahi karta.</p>
+    <p><b>Analytics</b>: blog page views ab /analytics par dikhte hain (apna free counter, koi outside service nahi).</p>
+    <p><b>Hindi/English</b>: storefront header mein EN/HI button - sirf website ki apni text badalti hai, product/blog data nahi.</p>
+    <p><b>Backup restore</b>: System page par ek .db file upload karo, phir app RESTART karo - tabhi wo current database banti hai.</p>
+  </div></section>
+  <section class="panel" id="v23"><div class="panel-h"><h2 class="display text-lg font-bold">Traffic, P&amp;L, support, AI art, domain (v23)</h2></div><div class="panel-b grid gap-2 text-sm">
+    <p><b>Traffic</b> (menu Traffic): har product/ebook ka ek chhota SEO page (/blog/...) apne data se banta hai; AI model ho to AI likhta hai par wo <b>draft</b> rehta hai jab tak tum publish na karo. Newsletter naye posts ka digest bhejta hai (unsubscribe link ke saath). Telegram channel mein posts apne aap jaate hain (bot ko channel ka admin banao). Pinterest ka code yaad se likha hai, live check nahi. Traffic ko hafte-mahine lagte hain: koi guarantee nahi.</p>
+    <p><b>P&amp;L</b> (menu P&amp;L): har business ki kamai - kharcha - tumhare daale hue expenses = profit, CSV download. Payment gateway fees, tax aur jo ad kharcha tum nahi daalte wo isme nahi.</p>
+    <p><b>Support draft</b>: naye ticket ka jawab AI ya taiyaar template se draft hota hai aur Support page ke reply box mein pehle se bhara milta hai. Khud kabhi nahi bhejta; refund/date ka waada nahi karta.</p>
+    <p><b>AI art</b> (POD page): apna image API key daalo (OpenAI jaisa), roz ki limit rakho. Har picture paisa lagata hai; bechne se pehle khud dekho. Fail ho to lettering design.</p>
+    <p><b>Ebook bahar ka checkout</b>: Gumroad/Payhip/Lemon Squeezy par product khud banao, link Ebook page par daalo. Gumroad token daalo to bikri P&amp;L mein aati hai.</p>
+    <p><b>Apna domain</b>: Business page par har business ke card mein domain likho; pehle Deploy karo. DNS ka A/CNAME record apne domain provider mein tum lagaoge (page par likha aata hai).</p>
+  </div></section>
+  <section class="panel" id="browser-agent"><div class="panel-h"><h2 class="display text-lg font-bold">Browser agent: Obscura (v22, sirf dropship)</h2></div><div class="panel-b grid gap-2 text-sm">
+  <ol class="list-decimal pl-5 grid gap-1"><li>Obscura ka Windows exe github.com/h4ckf0r0day/obscura/releases se download karo (ya koi bhi browser jo CDP port deta ho, jaise Chrome <code>--remote-debugging-port=9222</code>).</li>
+  <li><a class="underline" href="/browser">Browser agent</a> page par exe ka path (ya CDP address) daalo, "Chalu" tick karo, save karo.</li>
+  <li>Supplier ke product page ke links daalo: agent naam, price, photo padh kar <b>draft</b> product banata hai aur price/stock dobara dekhta rehta hai.</li>
+  <li>CAPTCHA aaye to agent <b>ruk jaata hai</b>, Telegram/Alerts/companion se khabar milti hai, tum Browser page ke <b>Live view</b> mein khud solve karke "Solved, continue" dabate ho.</li></ol>
+  <p class="muted">Sach: CAPTCHA khud solve karna ya login/kharidari ye agent nahi karta. Browser-sourced product ka order browser se supplier ko nahi jaata (haath se). Ye code Obscura ke bayan se likha hai, asli Obscura par chala nahi. Kisi site ke terms scraping rokte hon to wahan mat chalao.</p>
+</div></section>
+<section class="panel" id="affiliate-mode"><div class="panel-h"><h2 class="display text-lg font-bold">Affiliate mode aur Earnings (v19)</h2></div><div class="panel-b grid gap-2 text-sm">
+  <p>Project ab default mein <b>affiliate business</b> hai: koi cart, order, supplier ya CJ key nahi. Dropship ke menu aur agents so jaate hain (Settings &gt; Business mode se wapas chalu ho sakte hain).</p>
+  <ol class="list-decimal pl-5 grid gap-1"><li><a class="underline" href="/programs">Programs</a> par apna program jodo (account pehle us network mein approve hona chahiye).</li>
+  <li>Awin / impact / CJ ke form mein "earnings ke liye" wale box mein API token daalo (Awin: Account &gt; API Credentials; impact: Settings &gt; API; CJ: developers.cj.com Personal Access Token). Product feed alag se optional hai.</li>
+  <li>Upar Start dabao. Affiliate agent products laata hai, Earnings agent har ghante network ki API se asli commission padhta hai: <a class="underline" href="/earnings">Earnings</a> page aur Dashboard par.</li></ol>
+  <p class="muted">Sach: sirf wahi dikhta hai jo network ne bheja. Pending commission baad mein decline ho sakti hai. Awin ka endpoint docs se hai; impact aur CJ ka format yaad se hai aur asli account par chala nahi.</p>
+</div></section>
+<section class="panel" id="affiliate"><div class="panel-h"><h2 class="display text-lg font-bold">Affiliate + Print-on-Demand (30 connectors)</h2></div><div class="panel-b grid gap-2 text-sm">
+  <p>Menu mein <a class="underline" href="/programs">Affiliate + POD</a>. Yahan 30 programs commission ke hisaab se rank hain (Digistore24, ClickBank, Zazzle, Cuelinks, CJ Affiliate, Banggood, Flipkart, AliExpress, Amazon, eBay, Awin, Rakuten, impact, Printful, Printify ...).</p>
+  <ul class="list-disc pl-5 grid gap-1"><li><b>Affiliate:</b> product tumhari website par "Buy at ..." ke saath dikhta hai. Customer us par click kare to hamare tracked link se merchant ke paas jata hai; khareedne par network tumhe commission deta hai. Cart/checkout/stock nahi hota.</li>
+  <li><b>Feed wale programs:</b> network ke dashboard se product-feed URL copy karo, connector mein paste karo, "Test" hone ke baad Affiliate agent khud products laata hai.</li>
+  <li><b>Amazon / eBay:</b> API key daalo, live search se products aate hain.</li>
+  <li><b>Printful / Printify:</b> apne designs unke dashboard mein banao; yahan se import hote hain, order aane par wo print karke ship karte hain.</li></ul>
+  <p class="muted">Sach: commission % program/directory ke bataye hue hain (source link ke saath) aur badalte rehte hain. Hum clicks ginte hain, kamai network dashboard mein dekho. Asli accounts par live test nahi hua.</p></div></section>
+<section class="panel" id="pricewatch"><div class="panel-h"><h2 class="display text-lg font-bold">9. Price watch (eBay)</h2></div><div class="panel-b grid gap-2 text-sm">
+  <p>Strategy page par <b>Price watch</b> panel. Free eBay developer keys (developer.ebay.com) daalo, ON karo. Har product ke Strategy page par "search words" do (jaise "table fan 16 inch").</p>
+  <p>Har 12 ghante agent eBay US/UK/DE/AU/CA/FR/IT/ES se <b>5+ listings ka median</b> laata hai (bahut sasta/mehenga kachra hata kar) aur market price bana deta hai.</p>
+  <p><b>Dhyan:</b> ye listed (asking) prices hain, bikne wale (sold) nahi. Galat search words = galat price. Isliye pehle Suggest-only mein check karo.</p></div></section>
+
+<section class="panel" id="money"><div class="panel-h"><h2 class="display text-lg font-bold">10. Risk, Returns, Money</h2></div><div class="panel-b grid gap-2 text-sm">
+  <p><b>Risk check:</b> 0-100 score. Limit (default 60) ya upar = Approvals mein ruka, wajah likhi hoti hai. Blocked country/email list bhi hai.</p>
+  <p><b>Returns:</b> order page par "Return kholo". Approve &rarr; maal wapas mila &rarr; refund likho (customer ko kitna, supplier ne kitna wapas diya). Refund ka asli paisa tum apne payment provider se hi lautate ho. Yahan sirf record aur profit ka hisaab hota hai.</p>
+  <p><b>Money:</b> ek hi page par 3 tabs. "Business-wise P&amp;L" tab har business (Shop, Affiliate, Ebook) ka revenue/cost/kharcha/profit dikhata hai. "Shop order ledger" tab sirf Shop ke orders ka hisaab hai: revenue &minus; refund &minus; product cost (order ke time ka) &minus; shipping &minus; payment fee = net profit, mahine ke hisaab se, aur supplier ke paas phansa paisa. Shipping andaaza hota hai jab tak order page par asli kharcha na daalo. "Settings" tab mein business/invoice details aur payment fee % bharo to profit aur invoice dono sahi bante hain.</p>
+  <p><b>Invoice:</b> order page &rarr; Invoice &rarr; Print. Ye simple bill hai. GST/export ke rules CA se pucho.</p></div></section>
+
+<section class="panel" id="multi"><div class="panel-h"><h2 class="display text-lg font-bold">11. Multi-country</h2></div><div class="panel-b grid gap-2 text-sm">
+  <p>Strategy mein "Multi-country" ON karo (Autopilot bhi ON). Fir jis desh ka apna store connected hai aur wahan profit hai, product wahan <b>us desh ke apne price</b> par lagta hai. Jo desh ab profitable nahi raha, uska price normal par wapas.</p>
+  <p>Markets tab mein har desh ke saath uska store jodna padta hai.</p></div></section>
+
+<section class="panel" id="security"><div class="panel-h"><h2 class="display text-lg font-bold">12. Security: 2FA</h2></div><div class="panel-b grid gap-2 text-sm">
+  <p><b>2FA:</b> Account page &rarr; Set up 2FA. Authenticator app mein key daalo, code confirm karo. Phir login par code lagega. Phone kho jaye to <code>python scripts\local_run.py --disable-2fa</code>.</p>
+  <p><b>Ek account:</b> is project mein sirf ek hi internal account hota hai aur usi ke paas full control hai - koi alag role ya doosra user nahi banta.</p>
+  <p>Internet par chalate ho to HTTPS (Caddy ya Cloudflare Tunnel) lagao, strong password rakho, 2FA ON karo.</p></div></section>
+
+<section class="panel" id="system"><div class="panel-h"><h2 class="display text-lg font-bold">13. System, backup, heartbeat, API</h2></div><div class="panel-b grid gap-2 text-sm">
+  <p><b>Health checks:</b> System page har cheez ko OK/Check/Problem dikhata hai aur fix batata hai.</p>
+  <p><b>Backup:</b> roz apne aap, 7 latest rakhe jate hain. "Back up now" se turant. Restore: app band, backup ko <code>cheapedeal.db</code> par copy, app start.</p>
+  <p><b>Heartbeat:</b> healthchecks.io ya UptimeRobot ka free ping URL daalo. App har 5 minute ping karta hai. Server band hua to wo tumhe alert karenge.</p>
+  <p><b>Daily report:</b> roz tay ghante par Telegram par (agar set hai). <b>Customer emails:</b> shipped/delivered par email, SMTP chahiye.</p>
+  <p><b>Read-only API:</b> <code>X-API-Key</code> header se /api/v1/stats, products, orders, opportunities. Ye kuch badal nahi sakta.</p></div></section>
+
+<section class="panel" id="vps"><div class="panel-h"><h2 class="display text-lg font-bold">14. VPS par 24x7</h2></div><div class="panel-b grid gap-2 text-sm">
+  <p>Linux VPS par: <code>run_linux.sh</code> chalao ya <code>deploy/cheapedeal.service</code> (systemd) lagao taaki reboot par bhi chale. Host <code>0.0.0.0</code>, aage HTTPS proxy. Docker + Postgres + n8n ka option bhi hai: <code>DEPLOY.md</code> dekho.</p>
+  <p>Windows par PC band = agents band. Auto-start ke liye <code>scripts\windows_autostart.bat</code>.</p></div></section>
+
+<section class="panel" id="golive"><div class="panel-h"><h2 class="display text-lg font-bold">15. Live jaane ka safe checklist</h2></div><div class="panel-b">
+  <ol class="list-decimal pl-5 grid gap-1 text-sm"><li>Rehearsal mode mein ek test order dekho.</li><li>Asli supplier connect karo, <b>Test connection</b> dabao.</li><li>Ek-do asli product import karo, shipping method set karo.</li>
+  <li>Rehearsal ON rakh kar asli store ka order bhejo, dekho sab sahi jata hai.</li><li>Approval threshold chhota rakho (jaise $50) pehle hafte.</li><li>Risk check, Money &gt; Settings business details, Heartbeat, 2FA set karo.</li>
+  <li>Phir <b>sirf ek asli order</b> ke liye rehearsal band karo. Supplier dashboard mein order check karo.</li><li>Sab theek ho to dheere dheere cap badhao.</li></ol>
+  <p class="help mt-2">Asli account ke saath pehla test tumhe karna hoga: mere paas tumhare supplier/store ke login nahi hain, isliye real-world connectors tumhare account par hi verify honge.</p></div></section>
+
+<section class="panel" id="faq"><div class="panel-h"><h2 class="display text-lg font-bold">16. Problem aaye to</h2></div><div class="panel-b grid gap-2 text-sm">
+  <p><b>Order "pending approval" mein atka:</b> Approvals kholo; wajah likhi hai (bada amount ya risk).</p>
+  <p><b>Order supplier ko nahi gaya:</b> Rehearsal ON to nahi? Pause to ON nahi? Alerts dekho.</p>
+  <p><b>Strategy "needs rate":</b> Exchange rate confirm nahi. Strategy &rarr; Rates.</p>
+  <p><b>Price watch kuch nahi laaya:</b> keys, ON switch, search words, aur 5 se kam listings to nahi.</p>
+  <p><b>Email nahi ja raha:</b> SMTP_* settings ya email-seller connection mein SMTP.</p>
+  <p><b>Login nahi ho raha:</b> 5 galat try = 10 minute block. 2FA code ka phone clock sahi rakho.</p>
+  <p><b>Page khula par 403:</b> login session expire ho gaya hoga, dubara login karo.</p></div></section>
+
+<section class="panel" id="words"><div class="panel-h"><h2 class="display text-lg font-bold">17. Shabdkosh</h2></div><div class="panel-b"><dl class="grid sm:grid-cols-2 gap-x-6 gap-y-1 text-sm">
+  <div><dt><b>Margin</b></dt><dd class="muted">Profit / selling price.</dd></div><div><dt><b>Landed cost</b></dt><dd class="muted">Product + shipping + duty: customer tak pahunchne ka total kharcha.</dd></div>
+  <div><dt><b>MOQ</b></dt><dd class="muted">Seller ka minimum order quantity.</dd></div><div><dt><b>Undercut</b></dt><dd class="muted">Market price se itna kam par bechna.</dd></div>
+  <div><dt><b>DRY-RUN</b></dt><dd class="muted">Nakli chalana, asli order nahi.</dd></div><div><dt><b>Webhook</b></dt><dd class="muted">Store ka system ko "naya order aaya" ka signal.</dd></div>
+  <div><dt><b>Chargeback</b></dt><dd class="muted">Customer bank se paisa wapas mangta hai.</dd></div><div><dt><b>2FA</b></dt><dd class="muted">Password ke upar phone ka 6-digit code.</dd></div></dl></div></section>
+
+<section class="panel" id="limits"><div class="panel-h"><h2 class="display text-lg font-bold">18. Sach: kya nahi hai</h2></div><div class="panel-b grid gap-2 text-sm">
+  <ul class="list-disc pl-5 grid gap-1"><li>Asli supplier/store connectors ko maine mocked tests se check kiya hai. Tumhare asli account par pehla test tumhe karna hoga.</li>
+  <li>eBay price feed asking price deta hai, sold price nahi. Aur ye sirf eBay se, Amazon se nahi.</li>
+  <li>WhatsApp sirf "chat kholo" link hai, automatic WhatsApp message nahi.</li><li>UI abhi English + Hinglish mix hai, poora Hindi toggle nahi.</li>
+  <li>AI-based product ya description generation nahi hai.</li><li>Tax/GST/export compliance ka advice nahi: invoice sirf simple bill hai.</li>
+  <li>Agents tab tak chalte hain jab tak PC/server chalu hai.</li></ul></div></section>
+</div>
+{% endblock %}

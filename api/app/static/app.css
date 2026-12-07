@@ -1,0 +1,351 @@
+/* AIO Autonomous Business Framework - parcel-ops console. Label-stock white, ink black, electric violet. */
+:root{
+  --ink:#15181A; --ink-2:#2A2F32; --paper:#F3F4F1; --panel:#FFFFFF; --line:#D8DCD5; --muted:#5E6661;
+  --accent:#6A4CFF; --accent-deep:#5236E0; --accent-soft:#EFEBFF; --accent-ink:#FFFFFF; --live:#18B26B;
+  --ok:#187A4A; --ok-bg:#E3F3EA; --bad:#B8321F; --bad-bg:#FBE7E3; --warn:#8A5200; --warn-bg:#FFF1D6;
+  --info:#254F9C; --info-bg:#E4ECFA;
+}
+html{background:var(--paper)}
+body{font-family:"Hanken Grotesk",system-ui,sans-serif;color:var(--ink);background:var(--paper);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+h1,h2,h3,.display{font-family:"Bricolage Grotesque","Hanken Grotesk",sans-serif;letter-spacing:-.015em;line-height:1.1}
+.num{font-variant-numeric:tabular-nums}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:3px}
+.overflow-x-auto{position:relative} /* keeps absolutely-positioned .sr-only labels inside the scroller */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* layout */
+.rail{background:var(--ink);color:#E9ECE8}
+.rail a.nav{display:flex;align-items:center;justify-content:space-between;padding:.55rem .9rem;border-radius:3px;color:#C9CFCA;text-decoration:none;font-weight:500}
+.rail a.nav:hover{background:var(--ink-2);color:#fff}
+.rail a.nav[aria-current="page"]{background:var(--accent);color:var(--accent-ink);font-weight:700}
+.badge{min-width:1.35rem;height:1.35rem;padding:0 .35rem;border-radius:999px;background:var(--bad);color:#fff;font-size:.75rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.rail a[aria-current="page"] .badge{background:#fff;color:var(--accent-deep)}
+.tagmark{display:inline-block;width:22px;height:26px;background:var(--accent);clip-path:polygon(50% 0,100% 22%,100% 100%,0 100%,0 22%);position:relative}
+.tagmark::after{content:"";position:absolute;left:50%;top:7px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--ink)}
+
+/* status strip */
+.strip{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;justify-content:space-between;padding:.55rem 1rem;font-weight:600;font-size:.9rem}
+.strip-live{background:var(--ink);color:#fff}
+.strip-dry{color:#fff;background:repeating-linear-gradient(-45deg,var(--accent) 0 14px,#7C61FF 14px 28px)}
+.strip-paused{color:#fff;background:repeating-linear-gradient(-45deg,var(--bad) 0 14px,#9E2616 14px 28px)}
+.dot{display:inline-block;width:.6rem;height:.6rem;border-radius:50%;background:#43D18A;margin-right:.45rem}
+
+/* surfaces */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:4px}
+.panel-h{padding:.85rem 1rem;border-bottom:1px dashed var(--line);display:flex;align-items:baseline;justify-content:space-between;gap:1rem}
+.panel-b{padding:1rem}
+.tear{border:0;border-top:2px dashed var(--line);margin:0}
+.muted{color:var(--muted)}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;padding:.55rem 1rem;border-radius:3px;border:1.5px solid var(--ink);background:var(--ink);color:#fff;font-weight:600;cursor:pointer;text-decoration:none;font-size:.9rem;line-height:1.2;min-height:2.4rem}
+.btn:hover{background:var(--ink-2)}
+.btn-accent{background:var(--accent);color:var(--accent-ink);border-color:var(--ink)}
+.btn-accent:hover{background:var(--accent-deep)}
+.btn-ghost{background:transparent;color:var(--ink)}
+.btn-ghost:hover{background:#E8EAE5}
+.btn-danger{background:var(--bad);border-color:var(--bad)}
+.btn-danger:hover{background:#9E2616}
+.btn-sm{padding:.3rem .65rem;min-height:2rem;font-size:.82rem}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+
+/* forms */
+label.f{display:block;font-weight:600;font-size:.85rem;margin-bottom:.25rem}
+.in{width:100%;border:1.5px solid #BFC5BC;border-radius:3px;background:#fff;padding:.5rem .65rem;font:inherit;min-height:2.4rem}
+.in:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px #D9D1FF}
+.help{font-size:.8rem;color:var(--muted);margin-top:.2rem}
+
+/* chips */
+.chip{display:inline-flex;align-items:center;gap:.3rem;padding:.12rem .55rem;border-radius:3px;font-size:.78rem;font-weight:700;border:1px solid transparent;white-space:nowrap}
+.chip-received,.chip-cancelled{background:#ECEEE9;color:#4A524D;border-color:#D8DCD5}
+.chip-cancelled{text-decoration:line-through}
+.chip-validated,.chip-submitted_to_supplier,.chip-supplier_confirmed{background:var(--info-bg);color:var(--info);border-color:#C5D5F1}
+.chip-pending_approval{background:var(--warn-bg);color:var(--warn);border-color:#F0D49A}
+.chip-shipped{background:#DDF1F0;color:#0C6560;border-color:#B7E0DD}
+.chip-delivered,.chip-ok{background:var(--ok-bg);color:var(--ok);border-color:#BDE3CC}
+.chip-failed_retry,.chip-warn{background:var(--warn-bg);color:var(--warn);border-color:#F0D49A}
+.chip-failed_manual,.chip-bad{background:var(--bad-bg);color:var(--bad);border-color:#F2BDB5}
+.chip-dry{background:var(--accent-soft);color:var(--accent-deep);border-color:#CFC6FF}
+
+/* tables */
+table.t{width:100%;border-collapse:collapse}
+table.t th{text-align:left;font-size:.8rem;font-weight:600;color:var(--muted);padding:.55rem .75rem;border-bottom:2px solid var(--ink);white-space:nowrap}
+table.t td{padding:.65rem .75rem;border-bottom:1px dashed var(--line);vertical-align:middle}
+table.t tr:hover td{background:#FAFAF8}
+.right{text-align:right}
+
+/* conveyor (the dashboard centerpiece) */
+.belt{display:flex;overflow-x:auto;padding:.25rem 0 .5rem;scroll-snap-type:x proximity}
+.stage{flex:1 0 118px;min-width:118px;text-decoration:none;position:relative;padding:1.5rem .75rem .5rem 0;scroll-snap-align:start}
+.stage::before{content:"";position:absolute;left:0;right:0;top:.6rem;border-top:3px dashed #B9BFB6}
+.stage:last-child::before{right:50%}
+.stage .node{position:absolute;left:0;top:0;width:1.15rem;height:1.15rem;border-radius:50%;background:#fff;border:3px solid #9BA39A}
+.stage.on .node{background:var(--accent);border-color:var(--accent-deep);box-shadow:0 0 0 4px #E4DEFF}
+.stage .n{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:2.6rem;line-height:1;color:#A6ADA4}
+.stage.on .n{color:var(--ink)}
+.stage .l{font-size:.85rem;font-weight:600;color:var(--muted);margin-top:.2rem}
+.stage:hover .l{color:var(--ink);text-decoration:underline}
+
+.fig{display:flex;flex-direction:column;gap:.1rem}
+.fig .v{font-family:"Bricolage Grotesque",sans-serif;font-weight:700;font-size:1.7rem;line-height:1.1}
+.fig .k{font-size:.82rem;color:var(--muted);font-weight:600}
+
+.flash{padding:.65rem 1rem;border-radius:3px;border:1px solid;font-weight:600;margin-bottom:.6rem}
+.flash-ok{background:var(--ok-bg);color:var(--ok);border-color:#BDE3CC}
+.flash-warn{background:var(--warn-bg);color:var(--warn);border-color:#F0D49A}
+.flash-error{background:var(--bad-bg);color:var(--bad);border-color:#F2BDB5}
+
+.timeline{list-style:none;margin:0;padding:0;border-left:2px dashed var(--line);margin-left:.4rem}
+.timeline li{position:relative;padding:0 0 .9rem 1.1rem}
+.timeline li::before{content:"";position:absolute;left:-.42rem;top:.35rem;width:.62rem;height:.62rem;border-radius:50%;background:#fff;border:2px solid var(--ink)}
+
+.bottomnav{position:fixed;left:0;right:0;bottom:0;background:var(--ink);display:flex;overflow-x:auto;z-index:30;padding-bottom:env(safe-area-inset-bottom)}
+.bottomnav a{flex:1 0 auto;min-width:4.4rem;color:#C9CFCA;text-decoration:none;text-align:center;padding:1.15rem .1rem .65rem;font-size:.74rem;font-weight:600;white-space:nowrap;position:relative}
+.bottomnav a[aria-current="page"]{color:#fff;background:var(--accent)}
+.bottomnav .badge{position:absolute;top:.15rem;left:50%;margin-left:.55rem;min-width:1rem;height:1rem;font-size:.62rem;padding:0 .25rem}
+@media(min-width:900px){.bottomnav{display:none}}
+@media(max-width:899px){main{padding-bottom:5rem}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+/* v24.9: "More" sheet for the mobile bottom nav - pure CSS checkbox toggle, no JS, no new route */
+.bottomnav-more{flex:1 0 auto;min-width:4.4rem;color:#C9CFCA;text-align:center;padding:1.15rem .1rem .65rem;font-size:.74rem;font-weight:600;white-space:nowrap;position:relative;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:.15rem}
+.bottomnav-more svg{width:1.3rem;height:1.3rem}
+.morenav-toggle{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.morenav-overlay{display:none;position:fixed;inset:0;z-index:40}
+.morenav-toggle:checked ~ .morenav-overlay{display:block}
+.morenav-backdrop{position:absolute;inset:0;display:block;background:rgba(10,12,14,.6);cursor:pointer;border:0;margin:0;padding:0}
+.morenav-panel{position:absolute;left:0;right:0;bottom:0;max-height:82vh;overflow-y:auto;background:var(--ink);color:#E9ECE8;border-radius:1rem 1rem 0 0;padding:0 .5rem calc(1rem + env(safe-area-inset-bottom))}
+.morenav-head{display:flex;align-items:center;justify-content:space-between;padding:.75rem .6rem .5rem;position:sticky;top:0;background:var(--ink)}
+.morenav-close{cursor:pointer;font-size:1.6rem;line-height:1;color:#C9CFCA;padding:.1rem .5rem}
+.morenav-panel .sec{font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:#7C857E;padding:.9rem .9rem .25rem;font-weight:700}
+.morenav-panel a.nav{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.75rem .9rem;border-radius:6px;color:#E9ECE8;text-decoration:none}
+.morenav-panel a.nav:hover{background:var(--ink-2)}
+.morenav-panel a.nav[aria-current="page"]{background:var(--accent);color:#fff;font-weight:700}
+.morenav-panel a.nav svg{width:1.05rem;height:1.05rem;margin-right:.6rem;flex:none;opacity:.85}
+.morenav-panel a.nav>span:first-of-type{display:inline-flex;align-items:center}
+@media(min-width:900px){.morenav-toggle,.morenav-overlay,.bottomnav-more{display:none!important}}
+
+
+/* ---- v2: tiles, agents, feed, catalog ---------------------------------------------------- */
+.rail{background:linear-gradient(180deg,#15181A 0%,#1B1F2B 100%)}
+.rail .sec{font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:#7C857E;padding:.9rem .9rem .25rem;font-weight:700}
+.rail a.nav svg{width:1.05rem;height:1.05rem;margin-right:.6rem;flex:none;opacity:.85}
+.rail a.nav>span:first-of-type{display:inline-flex;align-items:center}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:1rem 1.05rem;display:flex;gap:.85rem;align-items:center;text-decoration:none;transition:box-shadow .15s,transform .15s}
+a.tile:hover{box-shadow:0 6px 18px -8px rgba(60,40,160,.35);transform:translateY(-1px)}
+.tile .ic{width:2.6rem;height:2.6rem;border-radius:8px;background:var(--accent-soft);color:var(--accent-deep);display:grid;place-items:center;flex:none}
+.tile .ic svg{width:1.3rem;height:1.3rem}
+.tile .v{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:1.75rem;line-height:1}
+.tile .k{font-size:.8rem;color:var(--muted);font-weight:600;margin-top:.15rem}
+.tile.warn .ic{background:var(--warn-bg);color:var(--warn)} .tile.ok .ic{background:var(--ok-bg);color:var(--ok)} .tile.bad .ic{background:var(--bad-bg);color:var(--bad)}
+.agent-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.75rem}
+.agent{border:1px solid var(--line);border-radius:6px;padding:.8rem .9rem;background:#fff;position:relative;overflow:hidden}
+.agent::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--line)}
+.agent.working::before{background:var(--accent)} .agent.idle::before{background:var(--live)} .agent.error::before,.agent.stuck::before{background:var(--bad)} .agent.waiting::before{background:#C5CBC3}
+.agent .nm{font-weight:700;display:flex;align-items:center;gap:.5rem;justify-content:space-between}
+.agent .msg{font-size:.82rem;color:var(--muted);margin-top:.35rem;min-height:2.4em;overflow-wrap:anywhere}
+.agent .st{display:flex;gap:.9rem;margin-top:.55rem;font-size:.75rem;color:var(--muted)} .agent .st b{color:var(--ink);font-variant-numeric:tabular-nums}
+.pulse{display:inline-block;width:.6rem;height:.6rem;border-radius:50%;background:#B9BFB6;flex:none}
+.working .pulse{background:var(--accent);animation:pulse 1s ease-in-out infinite}
+.idle .pulse{background:var(--live)} .error .pulse,.stuck .pulse{background:var(--bad)}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(106,76,255,.5)}50%{box-shadow:0 0 0 7px rgba(106,76,255,0)}}
+.live-tag{display:inline-flex;align-items:center;gap:.4rem;font-size:.72rem;font-weight:800;letter-spacing:.08em;color:var(--live)}
+.live-tag::before{content:"";width:.55rem;height:.55rem;border-radius:50%;background:var(--live);animation:blink 1.4s infinite}
+@keyframes blink{50%{opacity:.25}}
+.feed{list-style:none;margin:0;padding:0;max-height:26rem;overflow:auto}
+.feed li{display:flex;gap:.7rem;padding:.5rem 1rem;border-bottom:1px dashed var(--line);font-size:.88rem;align-items:baseline}
+.feed li:first-child{background:linear-gradient(90deg,var(--accent-soft),transparent)}
+.feed .t{color:var(--muted);font-size:.75rem;white-space:nowrap;font-variant-numeric:tabular-nums;min-width:3.4rem}
+.feed .who{font-weight:700;white-space:nowrap}
+.feed .lv-ok .who{color:var(--ok)} .feed .lv-warn .who{color:var(--warn)} .feed .lv-error .who{color:var(--bad)} .feed .lv-info .who{color:var(--accent-deep)}
+.chip-working{background:var(--accent-soft);color:var(--accent-deep);border-color:#CFC6FF}
+.chip-idle,.chip-listed,.chip-connected{background:var(--ok-bg);color:var(--ok);border-color:#BDE3CC}
+.chip-waiting,.chip-draft,.chip-untested,.chip-off{background:#ECEEE9;color:#4A524D;border-color:#D8DCD5}
+.chip-stuck,.chip-error{background:var(--bad-bg);color:var(--bad);border-color:#F2BDB5}
+.thumb{width:3rem;height:3rem;border-radius:6px;object-fit:cover;background:var(--accent-soft);border:1px solid var(--line);flex:none}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:.9rem}
+.pcard{border:1px solid var(--line);border-radius:6px;background:#fff;display:flex;flex-direction:column;position:relative}
+.pcard img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:6px 6px 0 0;background:var(--accent-soft)}
+.pcard .b{padding:.65rem .75rem;display:flex;flex-direction:column;gap:.25rem;flex:1}
+.pcard.picked{outline:3px solid var(--accent);outline-offset:-1px}
+.pcard label.pick{position:absolute;top:.5rem;left:.5rem;background:#fff;border-radius:4px;padding:.2rem .4rem;font-size:.75rem;font-weight:700;display:flex;gap:.3rem;align-items:center;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.tabs{display:flex;gap:.35rem;flex-wrap:wrap}
+.tabs a{padding:.35rem .8rem;border-radius:999px;border:1px solid var(--line);background:#fff;text-decoration:none;font-weight:600;font-size:.85rem;color:var(--muted)}
+.tabs a[aria-current="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tabs a .n{opacity:.7;margin-left:.3rem;font-variant-numeric:tabular-nums}
+.kindtag{font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-deep)}
+.codebox{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.8rem;background:#16181F;color:#E7E9F5;border-radius:6px;padding:.7rem .85rem;overflow-x:auto;white-space:pre-wrap;word-break:break-all}
+textarea.in{min-height:14rem;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.82rem}
+.opt-card{display:block;border:1.5px solid var(--line);border-radius:6px;padding:.8rem .9rem;background:#fff;text-decoration:none;transition:border-color .15s,box-shadow .15s}
+.opt-card:hover{border-color:var(--accent);box-shadow:0 6px 18px -10px rgba(60,40,160,.5)}
+.opt-card .t{font-weight:700} .opt-card .d{font-size:.82rem;color:var(--muted);margin-top:.15rem}
+@media (prefers-reduced-motion:reduce){.pulse,.live-tag::before{animation:none!important}}
+.chip-viable,.chip-applied{background:var(--ok-bg);color:var(--ok);border-color:#BDE3CC}
+.chip-needs_check,.chip-needs_rate,.chip-stale{background:var(--warn-bg);color:var(--warn);border-color:#F0D49A}
+.chip-not_viable,.chip-no_data{background:#ECEEE9;color:#4A524D;border-color:#D8DCD5}
+code{overflow-wrap:anywhere}
+.grid>*{min-width:0}
+
+#live-tag{position:fixed;right:12px;bottom:70px;font-size:.72rem;color:#5B625E;background:#fff;border:1px solid #D8DCD5;border-radius:999px;padding:.1rem .55rem;opacity:.75;pointer-events:none}
+#live-tag.on{color:#1E7A3A;opacity:1}
+@media(min-width:768px){#live-tag{bottom:12px}}
+
+#ask-ai{position:fixed;right:12px;bottom:96px;z-index:30;background:#6A4CFF;color:#fff;border-radius:999px;padding:.5rem .9rem;font-size:.85rem;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.25);text-decoration:none}
+#ai-companion{position:fixed;right:12px;bottom:84px;z-index:40;font-family:inherit}
+@media(min-width:768px){#ai-companion{bottom:24px;right:20px}}
+#cc-av{display:block;margin-left:auto;width:68px;height:68px;border:0;border-radius:50%;background:#fff;box-shadow:0 3px 12px rgba(0,0,0,.3);cursor:pointer;padding:2px;animation:ccfloat 3.2s ease-in-out infinite}
+#cc-av svg{display:block}#cc-av.talk{animation:ccbounce .5s ease-in-out infinite}
+#cc-eyes{animation:ccblink 4.5s infinite;transform-origin:50px 56px}
+#cc-dot{position:absolute;top:2px;right:2px;width:14px;height:14px;border-radius:50%;background:#FF3D6E;border:2px solid #fff}
+#cc-bubble{max-width:250px;margin:0 0 8px auto;background:#fff;color:#222;border-radius:14px 14px 4px 14px;padding:.55rem .75rem;font-size:.85rem;line-height:1.35;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+#cc-bubble.error{border-left:4px solid #E5484D}#cc-bubble.warning{border-left:4px solid #F5A524}#cc-bubble.info{border-left:4px solid #6A4CFF}
+#cc-panel{width:min(340px,calc(100vw - 24px));background:#fff;color:#222;border-radius:14px;box-shadow:0 6px 28px rgba(0,0,0,.35);margin-bottom:8px;overflow:hidden}
+#cc-head{background:#6A4CFF;color:#fff;padding:.55rem .75rem;display:flex;gap:.4rem;align-items:baseline}#cc-head #cc-sub{font-size:.75rem;opacity:.85;flex:1}
+#cc-x{background:none;border:0;color:#fff;font-size:1.3rem;cursor:pointer;line-height:1}
+#cc-log{height:min(300px,45vh);overflow-y:auto;padding:.6rem;display:flex;flex-direction:column;gap:.4rem;font-size:.85rem;background:#FAF8FF}
+.cc-m{padding:.4rem .6rem;border-radius:10px;max-width:92%;white-space:pre-wrap;word-wrap:break-word}.cc-ai{background:#fff;border:1px solid #E6E0FF;align-self:flex-start}.cc-me{background:#6A4CFF;color:#fff;align-self:flex-end}.cc-m.wait{opacity:.6}
+.cc-go{display:inline-block;margin-top:.25rem;color:#6A4CFF;font-weight:600;text-decoration:underline}
+#cc-form{display:flex;gap:.3rem;padding:.5rem;border-top:1px solid #eee}#cc-in{flex:1;min-width:0;border:1px solid #ccc;border-radius:8px;padding:.4rem .5rem;font-size:.9rem;color:#222}
+#cc-form button{border:0;border-radius:8px;background:#6A4CFF;color:#fff;padding:0 .7rem;cursor:pointer;font-size:1rem}#cc-mic.on{background:#E5484D;animation:ccfloat 1s infinite}
+#cc-opts{display:flex;flex-wrap:wrap;gap:.3rem .8rem;padding:.2rem .6rem .5rem;font-size:.72rem;color:#555}#cc-opts span{flex-basis:100%}#cc-vs{max-width:150px;font-size:.72rem;border:1px solid #ccc;border-radius:6px;color:#222;background:#fff}
+@keyframes ccfloat{50%{transform:translateY(-4px)}}@keyframes ccbounce{50%{transform:translateY(-7px) scale(1.04)}}
+@keyframes ccblink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+@media(prefers-reduced-motion:reduce){#cc-av,#cc-av.talk,#cc-eyes{animation:none}}
+
+/* v24.13: AI Coder Agents - IDE tab (file tree + editor). Panel/button colors stay the app's own light theme;
+   only the code surface itself (tree + editor) uses a dark "code" surface, matching the dark diff blocks the
+   Review tab already used for find/replace text.
+   v24.18: Vishal's ask - "iska IDE wala pura interface apni (Claude's) jaisi interface ki tarah bana do, thoda sa
+   changes ho" (make the whole IDE interface feel like your own, with a few changes), judgment on specifics left to
+   me. Biggest thing actually wrong with it: the tree/editor/chat were three SEPARATE dark boxes with the app's own
+   light page-background showing through the gaps between them - it read as three bolted-together widgets, not one
+   workspace. They now share one dark shell (.ide-shell) with thin dividers between columns instead of gaps, and
+   every column gets the same small header-bar treatment (.ide-pane-head) - the same "one coherent surface with
+   clearly labelled regions" idea this app's own chat interface (and Claude Code) uses, adapted to a 3-pane code
+   tool. Also added a restrained per-extension colour dot in the file tree (common in real code editors - lets an
+   eye scan "which kind of file is this" before reading the name) - presentation only, zero change to how the tree
+   is built, filtered, opened, saved, deleted or tested. */
+.ide-wrap{display:flex;gap:.75rem;align-items:stretch;min-height:28rem}
+.ide-shell{background:#1A1D24;border:1px solid #2A2E38;border-radius:12px;overflow:hidden}
+@media(max-width:860px){.ide-wrap{flex-direction:column}}
+.ide-pane{display:flex;flex-direction:column;min-width:0}
+.ide-pane-tree{width:17rem;flex:0 0 17rem;border-right:1px solid #2A2E38}
+@media(max-width:860px){.ide-pane-tree{width:100%;flex-basis:auto;border-right:0;border-bottom:1px solid #2A2E38}.ide-tree{max-height:14rem}}
+.ide-pane-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.55rem .7rem;border-bottom:1px solid #2A2E38;flex:none;background:#20242C}
+.ide-pane-head h3{color:#E9ECE8;margin:0}
+.ide-pane-tree .in{background:#0F1115;color:#E9ECE8;border:0;border-bottom:1px solid #2A2E38;border-radius:0;margin:0;font-size:.82rem}
+.ide-tree{color:#C7CCC3;overflow:auto;max-height:70vh;padding:.5rem;font-size:.82rem}
+.ide-node{list-style:none;margin:0;padding-left:.9rem}
+.ide-tree>ul.ide-node{padding-left:0}
+.ide-row{display:flex;align-items:center;gap:.35rem;padding:.2rem .3rem;border-radius:5px;cursor:pointer;white-space:nowrap}
+.ide-row:hover{background:#262B35}
+.ide-row.open{background:#30364A;color:#fff}
+.ide-row.has-sugg::after{content:"●";color:#9C8CFF;margin-left:.3rem}
+.ide-dir>.ide-row::before{content:"▸";display:inline-block;width:.9em;color:#7A8088}
+.ide-dir.expanded>.ide-row::before{content:"▾"}
+.ide-dir:not(.expanded)>ul{display:none}
+.ide-file-dot{display:inline-block;flex:none;width:.5rem;height:.5rem;border-radius:50%;background:#5A6068}
+.ide-pane-main{flex:1}
+.ide-toolbar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.ide-quickrow{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;padding:.55rem .7rem;border-bottom:1px solid #2A2E38}
+.ide-quickrow .in{background:#0F1115;color:#E9ECE8;border-color:#2A2E38}
+.ide-pane-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:.5rem;padding:.7rem}
+.ide-empty{flex:1;display:flex;align-items:center;justify-content:center;background:#15171C;border:1px solid #2A2E38;color:#6B726C;border-radius:8px;min-height:22rem;text-align:center;padding:1rem}
+.ide-suggbox{background:#20242C;border:1px solid #30364A;border-radius:8px;padding:.6rem .75rem;color:#E9ECE8}
+
+/* v24.19: Vishal's ask - make the whole IDE page's look/feel match a polished reference "AI coding IDE" image he
+   sent (tabs, a minimap, a real terminal panel, a resizable chat), his own best judgment on exactly which bits to
+   copy since he deferred specifics to me except where he answered directly (real terminal: yes; multiple file
+   tabs + minimap: yes; resize both the chat textarea's height AND the chat panel's width: yes - see this version's
+   ASSUMPTIONS.md entry for the full back-and-forth). */
+
+/* ---- file tabs (multiple open files) --------------------------------------------------------- */
+.ide-tabs{display:flex;align-items:stretch;overflow-x:auto;border-bottom:1px solid #2A2E38;background:#15171C;flex:none}
+.ide-tabs:empty{display:none}
+.ide-tab{display:flex;align-items:center;gap:.4rem;padding:.4rem .5rem .4rem .7rem;font-size:.8rem;color:#9AA0A6;border-right:1px solid #2A2E38;cursor:pointer;white-space:nowrap;max-width:14rem;flex:none}
+.ide-tab:hover{background:#1D2026}
+.ide-tab.active{background:#1A1D24;color:#E9ECE8;box-shadow:inset 0 -2px 0 #6A4CFF}
+.ide-tab .nm{overflow:hidden;text-overflow:ellipsis}
+.ide-tab .dirty-dot{width:.4rem;height:.4rem;border-radius:50%;background:#F2C94C;flex:none;display:none}
+.ide-tab.dirty .dirty-dot{display:inline-block}
+.ide-tab .x{flex:none;width:1.1rem;height:1.1rem;display:grid;place-items:center;border-radius:4px;color:#7A8088;font-size:.95rem;line-height:1;background:transparent;border:0;cursor:pointer}
+.ide-tab .x:hover{background:#30364A;color:#fff}
+
+/* ---- editor + minimap -------------------------------------------------------------------------- */
+.ide-editor-row{flex:1;display:flex;gap:.4rem;min-height:0}
+.ide-editor{flex:1;min-width:0;border-radius:8px;overflow:hidden;border:1px solid #2A2E38;background:#15171C;min-height:22rem}
+.ide-editor .CodeMirror{height:100%;min-height:22rem;font-size:.85rem;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:transparent}
+.ide-minimap{width:5rem;flex:none;position:relative;overflow:hidden;border:1px solid #2A2E38;border-radius:8px;background:#121318;cursor:pointer}
+.ide-minimap pre{margin:0;padding:.3rem;font-size:2.1px;line-height:2.6px;color:#5A6068;white-space:pre;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;pointer-events:none;user-select:none}
+.ide-minimap-viewport{position:absolute;left:0;right:0;background:rgba(156,140,255,.18);border-top:1px solid rgba(156,140,255,.55);border-bottom:1px solid rgba(156,140,255,.55);pointer-events:none}
+@media(max-width:860px){.ide-minimap{display:none !important}}
+
+/* ---- terminal panel ----------------------------------------------------------------------------- */
+.ide-terminal{flex:none;height:12rem;display:flex;flex-direction:column;border-top:1px solid #2A2E38;background:#101114}
+.ide-terminal-head{display:flex;align-items:center;gap:.5rem;padding:.35rem .6rem;border-bottom:1px solid #2A2E38;font-size:.72rem;letter-spacing:.04em;text-transform:uppercase;color:#7A8088}
+.ide-terminal-head .tabbtn.active{color:#E9ECE8;font-weight:700}
+.ide-terminal-log{flex:1;overflow:auto;padding:.5rem .6rem;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.78rem;color:#C7CCC3;white-space:pre-wrap;word-break:break-word}
+.ide-terminal-log .cmdline{color:#8FEFC4}
+.ide-terminal-log .cmdline::before{content:"$ ";color:#5A6068}
+.ide-terminal-log .err{color:#F2A9A9}
+.ide-terminal-input-row{display:flex;align-items:center;gap:.4rem;padding:.4rem .6rem;border-top:1px solid #2A2E38}
+.ide-terminal-input-row .prompt{color:#5FE0A8;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:700}
+.ide-terminal-input-row .in{background:#0F1115;color:#E9ECE8;border-color:#2A2E38;flex:1}
+@media(max-width:860px){.ide-terminal{height:9rem}}
+
+/* ---- drag-resize handle between the editor column and the chat column -------------------------- */
+.ide-resize-v{flex:none;width:6px;cursor:col-resize;background:transparent;margin:0 -3px;z-index:2}
+.ide-resize-v:hover,.ide-resize-v.dragging{background:#6A4CFF}
+@media(max-width:1200px){.ide-resize-v{display:none}}
+
+/* v24.14: IDE tab's "Chat" panel (3rd column, jaise Claude Code) - type a prompt, AI reads/searches/edits the
+   project itself via services/coder.py's chat_turn(), no Accept click; see that module's docstring for the
+   auto-revert-on-failing-test safety net that makes skipping the click acceptable.
+   v24.17: redesigned so "tumhara message" and "AI ka jawab" are unmistakable apart - not just a slightly different
+   grey, but a different side of the log (user: right, accent purple), a different identity colour (AI: left,
+   green), a small avatar circle on each, and role never relies on colour alone (alignment + a text label too).
+   v24.18: the panel no longer carries its own background/radius/padding - it is now the 3rd column of the shared
+   .ide-shell (see above), with a divider border instead of a gap, and its head row reuses .ide-pane-head (the
+   template adds that class alongside .ide-chat-head) so all three columns look like one workspace, not three
+   separately-styled boxes. */
+.ide-wrap{flex-wrap:wrap}
+.ide-chat{width:22rem;flex:0 0 22rem;display:flex;flex-direction:column;color:#E9ECE8;border-left:1px solid #2A2E38}
+/* .btn-ghost defaults to dark text/border for the light paper theme (var(--ink)) - on this panel's dark background
+   that renders as near-invisible dark-on-dark, so give it light-theme-appropriate colors here instead. */
+.ide-chat .btn-ghost{color:#C9CFCA;border-color:#3A3F4A}
+.ide-chat .btn-ghost:hover{background:#262B35;color:#fff;border-color:#4A5060}
+@media(max-width:1200px){.ide-chat{width:100%;flex-basis:100%;border-left:0;border-top:1px solid #2A2E38}}
+.ide-chat-log{flex:1;min-height:14rem;max-height:34rem;overflow:auto;display:flex;flex-direction:column;gap:.55rem;padding:.15rem .1rem}
+.ide-chat-empty{margin:auto;text-align:center;color:#7A8088;font-size:.82rem;padding:1.2rem .5rem;max-width:18rem}
+.ide-chat-row{display:flex;gap:.45rem;max-width:92%}
+.ide-chat-row.user{align-self:flex-end;flex-direction:row-reverse}
+.ide-chat-row.ai{align-self:flex-start}
+.ide-chat-avatar{flex:none;width:1.5rem;height:1.5rem;border-radius:999px;display:grid;place-items:center;font-size:.68rem;font-weight:800;color:#0F1115;margin-top:.1rem}
+.ide-chat-row.user .ide-chat-avatar{background:#9C8CFF}
+.ide-chat-row.ai .ide-chat-avatar{background:#5FE0A8}
+.ide-chat-msg{min-width:0;font-size:.85rem;padding:.4rem .6rem;border-radius:10px;border:1px solid transparent}
+.ide-chat-row.user .ide-chat-msg{background:#352A5E;border-color:#4A3B85;border-top-right-radius:3px}
+.ide-chat-row.ai .ide-chat-msg{background:#20242C;border-color:#2A2E38;border-top-left-radius:3px}
+.ide-chat-row.err .ide-chat-msg{background:#3A2227;border-color:#5C2E34}
+.ide-chat-msg .who{display:flex;justify-content:space-between;gap:.5rem;font-size:.7rem;font-weight:800;letter-spacing:.02em;margin-bottom:.2rem}
+.ide-chat-row.user .who{color:#CFC2FF}
+.ide-chat-row.ai .who{color:#8FEFC4}
+.ide-chat-row.err .who{color:#F2A9A9}
+.ide-chat-msg .when{font-weight:500;color:#7A8088}
+.ide-chat-msg .body{white-space:pre-wrap;word-break:break-word}
+.ide-chat-msg .body code{background:#0F1115;padding:.05rem .32rem;border-radius:4px;font-size:.84em;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.ide-chat-typing{display:inline-flex;align-items:center;gap:.5rem;color:#9AA0A6;font-style:italic;font-size:.82rem}
+.ide-chat-typing .dots{display:inline-flex;gap:.2rem}
+.ide-chat-typing .dots span{width:.4rem;height:.4rem;border-radius:999px;background:#5FE0A8;animation:ide-typing 1.1s ease-in-out infinite}
+.ide-chat-typing .dots span:nth-child(2){animation-delay:.16s}
+.ide-chat-typing .dots span:nth-child(3){animation-delay:.32s}
+@keyframes ide-typing{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-2px)}}
+.ide-chat-changes{background:#20242C;border:1px solid #30364A;border-radius:6px;padding:.5rem .6rem;font-size:.82rem;margin-left:1.95rem}
+.ide-chat-changes ul{margin:0;padding-left:1.1rem}
+.ide-chat-tools{display:flex;justify-content:flex-end}
+/* v24.19: resize:vertical (native browser drag-handle) replaces the old auto-grow-only box, per Vishal's explicit
+   ask that the prompt box be manually resizable, not just bigger while typing. */
+.ide-chat textarea.in{background:#0F1115;color:#E9ECE8;border-color:#2A2E38;resize:vertical;min-height:2.6rem;max-height:60vh;overflow-y:auto}
+.ide-chat-form-row{display:flex;gap:.4rem;align-items:flex-end}
+.ide-chat-form-row .btn{flex:none}

@@ -1,0 +1,206 @@
+AIO AUTONOMOUS BUSINESS FRAMEWORK v24.15 - kaise chalao (Windows)
+(Pehle "Cheape Deal"/"Cheaperdeals" kehlata tha - naam badal gaya hai, project wahi hai.)
+1. Zip extract karo. run_local.bat double-click.
+2. http://localhost:8000 kholo, admin login.
+3. Menu > "API Keys + Ping":
+   a) (v19: CJ key ki zarurat nahi, affiliate mode.) Menu > Programs par apna affiliate program jodo (Awin/CJ Affiliate/impact/Amazon/eBay...).
+      Awin/impact/CJ ke form mein 'earnings ke liye' API token bhi daalo, tabhi asli kamai Earnings page par dikhegi.
+   b) Vercel, Render, GitHub, Neon: har ek ka "login (CLI)" dabao, browser mein allow karo, phir "Status check".
+      (CLI chahiye: Node.js, render, gh. Neon ke liye app npx se neonctl@7.0.8 chalati hai.)
+      Render: workspace app khud set karti hai (ek ho to); purani kharab ~/.render/cli.yaml bhi khud theek karti hai.
+4. Upar Start dabao: login nahi hai to browser login khud kholta hai (allow karo), phir detection se dekhta hai Render/GitHub/Neon/Vercel par kya bana hai; jo nahi mila wo khud banakar jodta hai. Extra host button nahi.
+5. Website > "Website jodo": "Render admin password dikhao", phir Render ke admin mein Import products karo.
+Live (asli orders) tabhi ON karo jab rehearsal mein ek test order dekh lo.
+
+LOGS / ERROR PAKADNA (naya):
+- Menu > "Diagnostics (logs)": har error/warning save hota hai (keys/password hata kar), ek jaisi problem ek line mein gini jati hai, jaani-pehchani problem ke saath "kya karo" likha aata hai.
+- Koi bhi dikkat: "Report download (.txt)" dabao aur wo file bhej do. Usme health check, Start ka log, problems aur aakhri 300 lines hain.
+- Page crash ho to screen par "Error ID" aata hai: Diagnostics > Error ID mein daalo.
+- File copy: logs/cheaperdeals.log (project folder mein).
+NAYA v24.15 (tumne bola "ab jo kamiya hai wo sab theek karo, autonomous features bhi aur UI bhi smooth-easy banao, apne hisab se" - maine poora project audit kiya: UI ke jo doubts the (nav duplicate, chip classes) woh asal mein bug nahi nikle, par ek REAL, bada bug mila aur theek kiya):
+1. BADA BUG MILA AUR THEEK KIYA: v24.13 se AI Coder Agents ka IDE tab (file tree, editor, Save/Delete, v24.14 ka Chat panel) - sab kuch - kisi bhi REAL browser mein kabhi kaam hi nahi kar raha tha! (528-540 tests sab pass ho rahe the kyunki woh sirf server ka HTML check karte hain, kisi browser mein JS chalaate nahi). Asli project ko ek real browser mein khol kar dekha tabhi pata chala - ek chhoti si coding galti (`tojson` filter do baar escape ho raha tha) poore IDE tab ke JavaScript ko silently tod rahi thi. Ab theek hai aur naye tests bhi likhe hain jo isse dobara hone se rokenge.
+2. Dashboard ke "Agents, live" grid mein har idle agent card pe bekar "Nothing to report yet" line repeat ho rahi thi (24 baar!) - hata di, status label khud hi bata deta hai.
+3. Agla (Phase 2 - autonomy jaisa Support Agent auto-send, aur Phase 3 - paused "Shop Sourcing" merge) baad mein aayega, ek-ek karke.
+- Sach: poora suite green (542 tests - 540 purane + 2 naye, is bug ko pakadne ke liye).
+
+NAYA v24.14 (tumne bola "iska jo IDE hai uska interface Claude Code ke IDE ke jaisa kar do, jisme hum prompt ke zariye kuch bhi change/modify project mein karwa payein" - maine pucha chat ko "Accept" click chahiye (jaisa yahan har jagah hai) ya seedha likh de jaisa asli Claude Code karta hai, tumne bola "apne hisab se kar do" - toh seedha likhne wala, par apna khud ka naya auto-wapas-wala suraksha-jaal bana kar banaya hai):
+1. IDE TAB MEIN AB TEESRA COLUMN HAI - "Chat". Jo chahiye waisa likho (jaise "is page mein X jodo", "ye bug fix karo", "is feature ko poora karo") - AI poora project khud padh/dhoondh kar seedha real file(s) mein likh deta hai. KOI ACCEPT CLICK NAHI - jo likhega woh FORAN ho jaayega.
+2. SURAKSHA (naya, sirf is Chat ke liye): har baar chat ka kaam khatam hone ke FORAN baad poora test suite ek baar chalta hai (sirf tab jab kuch likha ho) - agar test FAIL hua to usi baatcheet mein jitni bhi files badli/banayi gayi thi, SAB apne aap wapas purani jaisi kar di jaati hain (nayi banayi file delete ho jaati hai) - tumhara kuch bhi bigda hua nahi rehta. Test ka result "pakka nahi pata chala" (jaise timeout) ho to wapas NAHI hota, kyunki wo "fail" nahi hai - bas "pata nahi" hai.
+3. Chat ki poori history (kya badla, kya bana, test pass hua ya wapas kar diya gaya) neeche Chat panel mein hamesha dikhti rahegi, page reload karne ke baad bhi - taaki agar chat ne kuch wapas kiya ho to wo bhi pata chale.
+4. Ye bilkul ALAG hai "AI Review" tab ke Accept/Accept All se - wahan kuch bhi nahi badla, wahan abhi bhi click karke hi file likhti hai, aur wahan test fail hone par bhi file wapas nahi hoti (tumhara apna final faisla wahan hamesha chalta hai). Chat ka naya auto-wapas sirf Chat ke apne kaam par lagta hai.
+- Sach: poora suite green (540 tests - 528 purane + 12 naye is kaam ke).
+
+NAYA v24.13 (tumne bola "Eska jo ai coder agents wala section hai esko ak real ide bana do" - maine pucha kitna banau, tumne bola "apne hisab se but fully functional" - toh poora fully-functional IDE bana diya hai):
+1. MENU > "AI CODER AGENTS" (/coder) PAR AB EK NAYA "IDE" TAB HAI, YEHI AB DEFAULT HAI (purana agents-review wala kaam "AI Review" tab mein chala gaya hai, upar 2 tabs dikhenge).
+2. IDE TAB MEIN: left side poore project ka FILE-TREE hai (jo kuch AI khud padh sakta hai, wahi sab - secret/database/binary files isme kabhi nahi aayengi). Kisi bhi file par click karo - beech mein ek asli code-editor mein khul jaayegi, syntax-highlighting ke saath (Python/HTML/JS/CSS/JSON/Markdown/YAML sab alag rang mein).
+3. Kholi hui file edit karo aur "Save" dabao - seedha file mein likh jaata hai (ye TUMHARA apna manual change hai, AI isme kuch nahi likhta). Upar "+ Nayi file" se nayi file bhi bana sakte ho, "Delete" se delete bhi.
+4. SURAKSHA: Save/Delete se pehle purana content khud-ba-khud data/code_edits_backup/ folder mein save ho jaata hai (aakhri 5 versions har file ke rakhe jaate hain) - agar galti se kuch bigad jaaye to wahan se wapas la sakte ho.
+5. "Test Chalao" button se jab chaho poora test suite chala sakte ho (Save karne par apne aap test nahi chalta, warna har chhote edit par ruk jaata - real IDE mein ye normal hai). Jo bhi aakhri test result aaya (IDE se ya AI Review se), wahi "Live par bhejo" button dekhta hai.
+6. Jis file mein AI Review tab ka koi suggestion abhi bhi pending hai, uske naam ke aage ek purple dot dikhega file-tree mein - wo file khologe to AI ka sujhaav wahin editor ke andar highlight ho kar dikhega, Accept/Reject bhi wahin se kar sakte ho.
+- Sach: poora suite green (528 tests - 507 purane + 21 naye is kaam ke). Ek asli bug bhi mila aur theek kiya (test likhte waqt pakda): bahut jaldi-jaldi (ek hi second mein) 2 baar Save karne par pehla backup silently overwrite ho raha tha - ab microsecond-precision timestamp se ye ho hi nahi sakta.
+
+NAYA v24.12 (tumne pucha "Agla plan batao kya marge kar sakte hai" - isme sirf ek "Finance" + "P&L" page merge kiya hai, baaki 2 ideas (sourcing pages, marketing content tools) abhi paused hain, neeche wajah likhi hai):
+1. 3 ideas diye the: (a) Finance + P&L ek number nahi dete the, (b) admin sourcing pages (Catalog/Browser/POD/Programs/Ebook), (c) marketing content tools (Traffic/Video/Ads). Tumne "Kar do" bola - sabse zaroori aur sabse kam risk wala (a) pehle poora bana diya hai.
+2. MONEY PAGE (naya, "Finance" aur "P&L" dono ab yahi hain): Menu mein ab "Money" ek hi link hai, 3 tabs - "Business-wise P&L" (har business ka revenue/cost/profit), "Shop order ledger" (sirf Shop ke orders ka refund/fee/invoice-wala hisaab, purane Finance page jaisa), "Settings" (business/invoice details, purane Finance ke neeche wala form). Purana /finance link ab kaam nahi karega - "Money" menu use karo.
+3. ASLI WAJAH: ye sirf "do page ek kar do" nahi tha - dono alag-alag, DONO ADHURE numbers dete the. Purana Finance sirf Shop (dropship+pod) orders ka refund+fee-wala profit dikhata tha, par affiliate/ebook ki kamai ya tumhare daale kharche nahi jaanta tha. Purana P&L sab 4 business + kharche dikhata tha, par refund ya payment-gateway fee kabhi minus nahi karta tha. Ab ek hi number hai jisme sab kuch shamil hai.
+4. EK AUR BUG MILA (isi kaam ke beech mein, tumhari file testing se nahi - code ko gaur se padhne se): purana P&L code "pod" aur "dropship" ko alag-alag gin raha tha, aur har ek apna shipping-cost-ek-baar-ginne-wala hisaab rakhta tha. v24.11 mein Shop (dropship+pod) ka cart ek hi ho gaya hai - matlab AB EK HI ORDER mein dropship aur POD dono item ho sakte hain. Aisa order aane par purana code us order ki shipping cost 2 BAAR gin leta (ek dropship ki taraf se, ek pod ki taraf se) - profit galat kam dikhta. Ab Shop ek hi combined row hai, hisaab sirf ek baar hota hai - ye bug ab structurally ho hi nahi sakta.
+5. Agar tumne pehle kisi "pod"/"dropship" tag se kharcha (expense) daala tha, wo sab abhi bhi Shop ke total mein ginta hai - purana data kahin nahi gaya, bas naya form ab sirf "Shop" tag deta hai (clean).
+6. ABHI PAUSE KIYA (guess kiya tha, code padhne ke baad pata chala galat tha): "Content Sourcing = Programs + Ebook" idea tha, par Programs page dekh kar pata chala wo sirf affiliate ka nahi hai - wahi page POD suppliers (Printful/Printify) bhi connect karta hai. Matlab Programs "Content" ka nahi, dono ka shared page hai - isliye wo idea jaise socha tha waise sahi nahi tha. "Shop Sourcing = Catalog+Browser+POD" abhi bhi sahi idea hai, par usko aur "Content tools" wale idea ko kab banana hai - tumse pooch kar.
+- Sach: poora suite green (507 tests - 499 purane + 8 naye is kaam ke). Naya bug (shipping double-count) test mein reproduce karke, fix karke dobara check kiya hai - sirf "bug theek hai" nahi bola, dikhaya hai.
+
+NAYA v24.11 (business websites merge - tumne pucha tha konsi website frameworks merge kar sakte hain, phir "Kar do ye pura kaam plan bana kar" bola):
+1. Pehle ek chhota Hinglish idea diya: Shop = Dropshipping + Print-on-demand (dono ka cart/checkout pehle se same hai, ek website mein milkar saaf lagta hai), Content = Affiliate + Ebook (dono content/blog-traffic se chalte hain, cart nahi - affiliate click-out link hai, ebook apna buy-now+download hai). Alag-alag cart/no-cart style ek hi undifferentiated site par confuse karta, isliye ek single site ki jagah ye saaf 2-2 split behtar laga - tumne "kar do" bola, poora bana diya.
+2. BUSINESS SWITCHBOARD (ON/OFF, agents) BILKUL WAHI HAI - sirf WEBSITE layer badla hai. Business page ke neeche ab 4 ki jagah sirf 2 deploy panel hain: "Shop website" (Dropship+POD) aur "Content website" (Affiliate+Ebook) - har ek ka apna Deploy/Domain, jaisa pehle har business ka apna hota tha.
+3. SHOP WEBSITE: cart/checkout pehle jaisa hi chalta hai - koi order-model badlav nahi karna pada, kyunki backend pehle se hi kisi bhi business ka product cart mein le sakta tha (sirf website alag-alag thi).
+4. CONTENT WEBSITE: index page pehle jaisa hi hai (affiliate products), bas header mein naya "Ebooks" link add kiya hai jo /ebooks.html kholta hai (sirf Content site aur "sab-ek-sath" bundle par dikhta hai); ebook page se wapas "Shop" link bhi hai. Ebook catalog khud pehle se hi bina kisi business-filter ke kaam karta tha, isliye asli kaam sirf ye link jodna tha.
+5. Zip ke storefront-sites/ folder mein ab shop/ aur content/ hain (purane affiliate/, pod/, dropship/, ebook/ ki jagah); storefront-only/ (sab ek saath, bina split ke) waisa hi hai agar ek hi site rakhni ho.
+6. ZARURI BUG MILA AUR THEEK KIYA (is kaam se alag, lekin bahut zaroori): index.html ke qrcode <script> tag mein ek ">" missing tha. Isse asli browser mein config.js (jisme SHOP_BIZ set hota hai) kabhi chalta hi nahi tha - matlab TUMHARI ABHI DEPLOYED HAR WEBSITE (purani 4 ho ya nayi 2) apne business tak LIMITED nahi thi, har site sab ON businesses ke products ek saath dikha rahi thi, bina kisi error ke. Ek character ki galti thi, ab theek hai aur asli browser mein check kiya (pehle undefined tha, ab sahi value aati hai). TUMHE APNI PEHLE SE DEPLOYED WEBSITES KO IS NAYE CODE SE DOBARA DEPLOY KARNA HOGA taaki ye fix unpar bhi lage - Business page se Deploy dabana kaafi hoga.
+- Sach: poora suite green (499 tests - 489 purane + 10 naye is kaam ke), real database se product-filtering, sitemap aur business-page 2-panel dikhna - sab test kiya hai. Upar wala bug asli Chrome browser mein dhoonda aur theek karke dobara check kiya hai (pytest ye pakad nahi sakta, wo browser mein render nahi karta).
+
+NAYA v24.10 (ek hi urgent message mein 4 kaam - AI Coder Agents aur advance, switchboard bug report, sirf ek hi user, aur poora naya naam):
+1. AI CODER AGENTS - "AI Recommends" button + apna kaam bolo: Menu > "AI Coder Agents" (/coder) par ab do naye tareeke hain:
+   a) "AI Recommends" button: poore project ka gap-analysis - har agent se puchta hai "isme kya kami hai, kya adhura hai" aur fix ka code taiyar karta hai, sabke liye ek saath, chahe upar koi bhi skill chuni ho.
+   b) "Apna kaam bolo (custom task)" box: apni baat apne alfaazon mein likho (jaise "order emails mein customer ka naam bhi daalo"), aur chuno - ek specific agent se karwana hai ya sabhi se. Bilkul wahi purana safe tareeka: Reject par kuch nahi hota, Accept/Accept All par hi backup+test ke baad file mein likhta hai, "Live par bhejo" alag button hi rehta hai.
+2. SWITCHBOARD BUG - maine DHOONDA par NAHI MILA: tumne bola POD (ya koi aur) ko on/off karne par button kaam nahi karta. Maine code dobara padha, purane test chalaye (sab pass), aur phir ek asli browser (Playwright) se khud click karke dekha - POD ON kiya, OFF kiya, bulk se Dropship Start kiya - sab 3 baar sahi chala, koi error nahi mila. Mujhe lagta hai ye ya to kisi purani zip/running copy par hua tha, ya kisi khaas browser/connection mein - mujhe EXACT batao: (a) screenshot ya video jab button click karte ho, (b) konsa browser/phone/PC, (c) ye local (apne PC par) chal raha tha ya Render/Vercel wali live site par. Tab tak maine kaam karta hua code ko bina wajah nahi chheda hai - andaaze se fix karna khud ek naya bug bana sakta tha.
+3. SIRF EK USER - koi role/team nahi: "Users" page (ab "Account" kehlata hai) se "Add user"/Team wala poora section hata diya hai. Ab sirf EK internal account hai (wahi jo terminal mein start karte waqt dikha tha), jiske paas HAMESHA full control hai - koi operator/viewer/doosra user ban hi nahi sakta. Us ek account ka apna 2FA (extra login security) wahi page par hai, wo waisa hi hai jaisa tha.
+4. NAYA NAAM - "AIO Autonomous Business Framework": poore project ka naam badal diya hai (title, sidebar, login, docs, guide, n8n workflow names) - "Cheape Deal"/"Cheaperdeal" ab kahin display nahi hota. Technical cheezein jo tumhare pehle se chal rahe Render/Vercel/Neon/GitHub se judi ho sakti hain (jaise default service names, ya database file ka naam cheapedeal.db) JAAN-BOOJH KAR nahi badli - agar wo badal di jaati to tumhara pehle se deployed site dhoondhna band ho sakta tha. Agar wo bhi badalni hain to bata dena, alag se karunga (zyada risky hai isliye ek saath nahi kiya).
+- Sach: poora suite green (489 tests - 493 purane + 5 AI Coder Agents naye - 4 roles wale purane test jo ab zaroorat nahi hai, kyunki role hai hi nahi). Login+dashboard+naam+switchboard - sab asli chalte server par (script se aur Playwright se click karke) dobara dekha hai, screenshots ke saath.
+
+NAYA v24.9 ("UI ko sort aur aasan banao jisse koi bhe confuse na ho" - poore project ki ek baar analysis karke jo asli confusion mila, wahi theek kiya hai):
+- Tumne bola tha poora project ek baar dekho aur UI ko sort/aasan banao taki koi confuse na ho. Code padh kar (guess nahi kiya) teen asli confusion ki jagah milin, aur ek mobile-wali alag se:
+  1. BAAYAN MENU (sidebar) pehle 37 links ko sirf 3 group mein dikhata tha, aur naam galat the - "Catalog" header ke neeche P&L, Earnings, Connect, Email, Website, Support bhi the, jo catalog se koi lena-dena nahi rakhte. Ab 6 saaf groups hain jo sach mein batate hain neeche kya hai: Get Started, Orders and Money, Products and Business, Marketing and Growth, AI and Automation, System. Koi link hata nahi, bas sahi jagah rakha hai.
+  2. NON-ADMIN (operator/viewer) role wale user ko pehle menu mein wo links bhi dikhte the jo click karne par sirf "access denied" dete the (Keys, Platforms, Connect, Programs, Email, System, Diagnostics, Users, Settings, Coder - ye sab sirf admin ke liye hain). Ab in 10 links ka menu hi non-admin ko nahi dikhta - jo dikhta hai wahi khulta bhi hai.
+  3. Kuch chhoti side-business pages (Earnings, POD, Ebook, Browser, Traffic, Support, Website) ek raw internal status seedha chip mein chhap rahe the - jaise "paid", "done", "needs_human" - bina translate kiye, dono languages mein ajeeb lagta tha. Ab ye saaf, samajhne layak text dikhate hain (Paid, Done, Needs a human, waghera), Hinglish mode mein bhi.
+  4. MOBILE (phone) par neeche ka menu pehle sab ~25-37 icons ek lambi scroll-karne-wali line mein dikhata tha - kuch icons scroll karke dhundhne padte the. Ab neeche sirf 4 zaroori shortcuts hain (Dashboard, Orders, Products, Alerts) + ek "More" button jo poora grouped menu (wahi 6 groups jo sidebar mein hain) ek upar-se-khulne-wali sheet mein dikhata hai - koi naya button/loading nahi, seedha CSS se khulta hai.
+  - Raaste mein ek chhota purana bug bhi mila aur theek kiya: "Profit & loss" menu item mein galti se "&amp;" (HTML code) likha tha, isliye wo "Profit &amp; loss" jaisa ajeeb dikh raha tha - ab seedha "Profit & loss" dikhta hai.
+  - Design (colors/spacing/fonts) jaan-boojh kar nahi chheda - analysis mein koi jagah aisi nahi mili jahan wo khud problem ho, sirf organisation/labeling/translation mein confusion tha.
+  - Sach: 8 naye tests (tests/test_nav.py) - groups sahi hain, koi link gum nahi hua, non-admin ko admin links nahi dikhte, mobile neeche ka menu chota hai aur "More" mein poora list hai, status text sahi dikhta hai. Poora suite green (488 tests), asli chalte server par Playwright se screenshot leke (mobile + desktop, dono languages) bhi dekha hai.
+
+NAYA v24.8 ("AI Coder Agents" ab bahut zyada advance - skills, team review, poore project ka access):
+- Tumne bola tha: jo "AI Coder Agents" feature bana tha usme aur bhi aisi cheezein daalo jo Anthropic/Cursor jaise tools mein bhi nahi hoti - multiple agents, skills, plugin, MCP - aur poore project ka access ho, UI Hinglish mein ho, English bahut kam. Jo bana hai:
+  1. SKILLS (alag-alag "nazariye"): Analyze karne se pehle ab ek Skill bhi chuno - Bug Dhoondo, Security Jaanch, Speed/Performance, Missing Tests Likho, Code Saral Karo, ya Sirf Samjhao (ye aakhri wala sirf samjhata hai, file kabhi nahi chhuta). Har skill alag nazariye se dekhta hai - jaise alag-alag specialist agents ek hi code ko alag tarah se jaanchte hain.
+  2. TEAM REVIEW button: ek click mein Bug + Security + Performance, teeno nazariye se ek saath dekh leta hai - "multiple agents" ka seedha matlab.
+  3. Poore project ka access (asli baat): pehle AI ko sirf 2-3 files dikhai jaati thi. Ab AI ke paas khud "tools" hain - poora project ka naksha dekhna, koi bhi file poori padhna, poore project mein keyword se dhoondna - jitni baar chahe use kar sakta hai, taaki asli samajh kar sujhaav de, sirf diye hue tukde ke bharose nahi. Har sujhaav ke saath "AI ne kaise dekha" trail bhi dikhta hai (kaunsi files padhi, kya dhoonda), transparency ke liye.
+  4. SACH BAAT (MCP ke baare mein, chhupaya nahi): tumne "MCP" bola tha - asli MCP ka matlab hota hai ek ALAG server se judna (apna khud ka protocol). Ye project ke paas aisa koi alag server nahi hai, isliye "asli MCP" nahi bana hai - koi galat daava nahi kiya. Jo bana hai wahi cheez hai jiske liye MCP banaya gaya tha (AI ko fixed tukde ki jagah asli tools dena), bas seedhe isi connection ke through, bina ek naya server khade kiye. Agar kabhi koi KHAAS MCP server (jaise GitHub ka apna MCP) se seedha judna ho, to wo ek alag, bada kaam hoga - naam batao to wo bhi bana denge.
+  5. "Explain" skill ka jawab (koi file nahi badalti) ab seedhe neeche dikhta hai - jaise koi insaan samjha raha ho, Hinglish mein.
+  6. Poora page ab Hinglish-first hai - status bhi Hinglish mein (Faisla baaki / Ho gaya / Reject kiya / Fail hua / Jaankari), English bahut kam.
+- Safety bilkul wahi hai jo v24.7 mein thi: Reject par kuch nahi hota; Accept/Accept All par hi file mein likhta hai (backup pehle, test suite baad mein, fail ho to bhi file mein rehta hai jaisa chuna tha); "Live par bhejo" abhi bhi alag button hai aur test fail hone par extra confirm maangta hai.
+- Sach: 13 naye tests (ab total 18 is ek file mein) - skill chunna yaad rehta hai, "Sirf Samjhao" kabhi file nahi chhuta, Team Review teeno nazariye se sahi chalta hai, aur asli tool-calling (file padhna -> sujhaav dena) poora test kiya hai, provider tools support na kare to purana tarika (JSON jawab) khud ba khud use hota hai. Poora suite (481 tests) green, asli chalte server par bhi dekha hai.
+
+NAYA v24.7 (scroll jump bug FIX, aur naya "AI Coder Agents" page jo khud project ka code review karke fix likhta hai):
+- FIX: Page scroll karte waqt thodi-thodi der mein apne aap upar scroll ho jaata tha. Wajah: har page har 5 second mein khud-ba-khud refresh hota hai (background mein agents kaam karte rehte hain), aur jab koi nayi cheez (jaise alert) sabse upar aakar jud jaati thi, purani jagah par scroll wapas le jaata tha - isiliye "upar scroll ho gaya" jaisa lagta tha. Ab do cheezein ki hain: (1) jab tak tum scroll kar rahe ho (ya abhi-abhi kiya hai), refresh khud ko rok leta hai; (2) jab sach mein kuch naya aata hai, to scroll ko bilkul wahi cheez par wapas rakha jaata hai jo tum dekh rahe the (page ki height jitni badhi, utna hi scroll bhi adjust hota hai) - "upar jump" ab nahi hota. Asli chalte server par Playwright (real browser) se test karke pakka kiya hai.
+- NAYA MENU "AI Coder Agents" (/coder, sirf admin ke liye): tumne socha tha - apna connected AI model khud project ke agents ko ek-ek karke (index by index - 1, 2, 3...) dekhe, dikkat/kami dhoonde, aur fix ka CODE likh kar sujhaav de; Reject par kuch na ho, Accept/Accept All par file mein likha jaye aur GitHub+Render tak bhi chala jaye. Bilkul wahi bana hai:
+  1. Upar ek dropdown se apna already-connected AI model chuno (AI Assistant page wale Base URL/key/model yahin se aate hain).
+  2. Neeche project ke saare agents (Order Intake, POD, Traffic, Support, waghera) numbered list mein hain - kisi ek par "Analyze karo" dabao, ya "Sab agents analyze karo" se ek saath sabko.
+  3. AI jo bhi sujhaav deta hai wo neeche dikhta hai: purana code vs naya code (donon dikhte hain), aur kyun badlo - ek Hinglish line mein.
+  4. "Reject" dabane par KUCH NAHI hota - sirf list se hat jaata hai.
+  5. "Accept" ya "Accept All" dabane par: pehle ek automatic BACKUP leta hai, phir file mein likhta hai (agar file tab tak badal chuki ho to safety ke liye likhta hi nahi, bata deta hai "phir se analyze karo"), phir poora test suite (470+ tests) chalakar result dikhata hai - test fail ho bhi jaye to bhi file mein likha hua rehta hai (jaisa tumne khud chuna tha), bas result hamesha saamne dikhta hai.
+  6. "Live par bhejo" (GitHub + Render) EK ALAG, neeche wala button hai - Accept dabane se apne aap live par nahi jaata. Itna hi safety add kiya hai: agar pichla test FAIL hua ho, to ye button ek extra confirm maangta hai ("Haan, phir bhi bhejo") - rokta nahi hai, bas ek baar poochta hai, confirm karne par turant GitHub+Render tak bhej deta hai. Baaki sab bilkul waisa hi hai jaisa maanga tha.
+- Sach: AI jo bhi code sujhaav deta hai wo sirf tabhi file mein likha jaata hai jab wahi exact purana code file mein mojood ho (ek hi jagah) - warna safety ke liye kuch nahi hota, taaki AI kabhi galat jagah ya purani file par likh kar kuch na todे. 9 naye tests (tests/test_coder.py).
+
+NAYA v24.6 (project review ke baad: security check, ek business se shuru, aur dashboard par "Aaj ka Focus"):
+- Tumne pucha tha poore project par honest opinion + suggestions, phir jo implementable tha wo karne ko bola. Teen cheezein bani:
+  1. Security check: login/session/password/API-key-storage/CSRF sab dobara padha. Zyada tar pehle se hi mazboot tha. Do chhoti cheezein theek ki: (a) admin app (login/settings/keys page) ko bhi wahi 3 security headers mile jo website ko pehle se milte the; (b) agar kabhi (bug se) session ka "role" missing ho jaye, to ab wo galti se "admin" nahi ban jayega - sabse kam access wala role maanega (ye line abhi tak kabhi chali hi nahi hai, bas future-proofing hai).
+  2. "Ek business se shuru karo" - check kiya aur pata chala ye PEHLE SE HI hai: tumhari local.env mein BUSINESS_MODE set nahi hai, isliye fresh run mein hamesha sirf Affiliate ON hota hai, baaki (POD/Dropship/Ebook) OFF - Business page se jab chaho khud ON karo. Koi code badlav nahi chahiye tha, bas ek test likh kar pakka kiya ki ye kabhi chupke se badle na.
+  3. Dashboard ke upar naya "Aaj ka Focus" panel: blog traffic (Traffic page wala data) aur sab ON business ka total sales (P&L page wala data) - pichhle 1-2 din aur is hafte ka - ek hi jagah, roz ek baar dekhne ke liye. Koi naya tracking nahi, jo data pehle se tha usko ek jagah la diya.
+- Sach: 4 naye tests (tests/test_web.py, tests/test_v19.py, tests/test_v24.py), poora suite green, security headers + focus panel + affiliate-only default - teeno asli chalte server par dekhe hain.
+
+NAYA v24.5 (POD page: "Trending niche" - YouTube ke trending se signal, OPT-IN, default OFF):
+- Tumne pucha tha: Instagram/YouTube par jo character trend kar raha ho, use POD designs mein print karke zyada bechna. SEEDHI BAAT: asli trending character (koi anime/movie/game character, celebrity, ya kisi brand ka mascot) bina license ke kisi product par bechna copyright/trademark infringement hai - tumhara POD account suspend ho sakta hai, DMCA takedown aa sakta hai, aur ye tumhari apni legal zimmedari ban jaati hai. Isliye ASLI character print karne wala version maine NAHI banaya, chahe tumne wo option chuna tha - ye ek hard line hai jo dobara maangne par bhi nahi badlegi.
+- Jo bana hai (safe version): POD page par naya "Trending niche" checkbox + YouTube Data API key field. ON karo to app YouTube ka free, public "trending videos" chart dekhti hai aur sirf ye dekhti hai ki AAJ konsi CATEGORY (gaming/sports/pets/travel/etc. - koi naam/title nahi) sabse zyada trend kar rahi hai. Agar wo category tumhari apni "Niches" list (upar wahi list jo tumne khud likhi hai - coffee/dogs/fitness/...) se match karti hai, to is run mein WAHI niche pehle banta hai.
+- Design ka ASLI TEXT bilkul nahi badalta - wahi purana safe bank/AI hi likhta hai, aur brand/character/celebrity naam hamesha blocked rehte hain (ye guard pehle se hi tha). Sirf itna hota hai: "aaj gaming trend kar raha hai, to gaming niche ka design pehle bana do" - koi specific cheez print nahi hoti.
+- Instagram shamil nahi hai: uska koi free/public "trending" API hi nahi hai (verified business account ke bina Graph API trending nahi deta) - nakli scrape se banane ki jagah chhod diya, jaisa poore project mein hamesha kiya hai.
+- Sach: naye 3 tests (tests/test_v24.py) - category sahi niche par map hoti hai, 6 ghante tak cache hoti hai (baar-baar network call nahi), aur key na ho ya call fail ho to kuch bhi crash nahi hota, bas signal nahi milta.
+
+NAYA v24.4 (4 naye OPT-IN autonomy features - tumne "saare safe wale" chune the; HAR EK DEFAULT OFF hai, kuch badalta nahi jab tak tum khud ON na karo):
+1. Traffic page: "Best-performing products pehle" checkbox - ON karo to blog/video script/ads draft teeno mein pehle wahi products aate hain jinke blog post zyada padhe ja rahe hain ya jinki sale ho rahi hai (newest-first ki jagah). Naye products (jinka abhi data nahi) bhi apni baari zaroor paate hain.
+2. Settings page: "CJ balance kam ho to naye orders rok do" checkbox - ON karo to CJ wallet balance floor se kam hote hi naye live orders CJ ko bhejne ki koshish hi nahi hoti, har 15 min mein khud retry, balance thik hote hi khud chal padte hain (order fail nahi hota, retry count mein bhi nahi ginta).
+3. Support page: "Order-status wale jawab apne aap bhejo" checkbox - ON karo to SIRF wahi tickets jisme order ka status+tracking number pehle se maujood hai (sirf facts, AI se nahi likha gaya), unka jawab apne aap chala jata hai. Refund/return aur baaki sab hamesha sirf draft rehta hai.
+4. Playbook page (strategy 7): "Markup auto-tune" checkbox - ON karo to har hafte ek baar, markup (Settings) ko sales trend ke hisaab se max 2 percentage point upar/neeche karta hai, event log mein poora reason ke saath. Settings page par kabhi bhi khud wapas badal sakte ho.
+Sach: char naye tests likhe hain (tests/test_v24.py) jo check karte hain ki har feature default OFF hai, ON karne par sahi kaam karta hai, aur bounds/limits kabhi paar nahi hote.
+
+NAYA v24.3 (check kiya: "purani files GitHub/Render/Vercel se delete ho jaye"):
+- Ye pehle se hi hota hai, teeno jagah - naya code likhne ki zarurat nahi thi, bas test se pakka kiya: GitHub par har push poora naya snapshot banata hai (purani file jo ab project mein nahi hai, wo agle commit mein khud hi gayab ho jaati hai). Render ke free plan mein koi persistent disk hi nahi hai, isliye har deploy bilkul nayi build hoti hai. Vercel deploy har baar ek khali nayi folder se hoti hai. Ek test likha hai jo isko hamesha ke liye pakka rakhega.
+
+NAYA v24.2 (aur ek debug pass - "UI ki kamiya pura karo aur faltu options ko hata do"):
+- Settings page ka purana "Dropship mode chalu karo / Affiliate mode par wapas jao" button hata diya - wo Business page ke switchboard se duplicate tha, aur uska banner text bhi chupke se galat dikhta tha (hamesha wahi text, chahe asli mode kuch bhi ho). Ab business on/off sirf Business page se control karo.
+- Har settings form ke fields vapas se check kiye (wahi "Form() bug" jo video/ads mein mila tha, pure app mein check kiya) - koi aur jagah nahi mila. Har page ka JS bhi syntax-check kiya.
+
+NAYA v24.1 (debug pass - "fully autonomous banao aur debug karo"):
+- Pura app khud chalakar (sirf tests nahi, asli server) har page aur v24 ke naye forms test kiye. Ek asli bug mila aur theek kiya: backup Restore karne ke baad agar purani database ki WAL file (background likhai ka leftover) wahin padi reh jaati, to agle app start par wahi purana data wapas aa jaata - restore chupke se undo ho jaata. Ab restore ke baad wo leftover file turant hata di jaati hai; ek test bhi likha hai jo isko dobara aane se rokega.
+- Autonomy check: catalog import, playbook ke pricing rules (tier/auto-retire chhodke), affiliate/earnings sync, traffic/video/ads drafts, support drafts - ye sab Start + apni key lagane ke baad khud chalte rehte hain, kisi button ki zarurat nahi. Scheduler ke saare jobs ek saath (parallel) chalte hain.
+- Jo JAAN-BOOJH KAR manual rakha hai (badlega nahi): asli order supplier ko jaye ya rehearsal mein rahe (Live switch), customer ko asli email jaye (consent), POD AI art (tumhari apni API key se paisa kat sakta hai), Obscura se asli kharidari + CAPTCHA solve karna, aur jo bhi tumhari apni pehchaan/KYC/account/legal page/domain kharidna maangta hai - ye sab insaan (tum) hi karoge, safety/legal wajah se.
+
+NAYA v23.0 (baaki sab frameworks: traffic, P&L, support, AI art, Gumroad link, apna domain):
+- Menu 'Traffic': har product/ebook ka SEO page (/blog) apne data se banta hai; AI model ho to wo DRAFT banata hai, tum publish karte ho. Newsletter (naye posts, unsubscribe link ke saath), Telegram channel mein auto post (bot ko channel ka admin banao). Pinterest ka code live check nahi hua. Traffic aane mein hafte lagte hain.
+- Menu 'P&L': har business ki kamai - kharcha - tumhare daale expenses = profit, CSV download. Gateway fees/tax/na daala ad kharcha shamil nahi.
+- Support: naye ticket ka jawab draft (AI ya template) reply box mein pehle se bhara milta hai. Khud kabhi nahi bhejta.
+- POD page: 'AI art' (apna image API key, roz ki limit, default OFF). Bechne se pehle picture khud dekho.
+- Ebook page: Gumroad/Payhip/Lemon Squeezy ka link lagao to Buy button wahin jaata hai; Gumroad token daalo to bikri P&L mein aati hai.
+- Business page: har business ka apna domain (pehle Deploy, phir domain; DNS tum apne provider mein lagate ho).
+- Sach: sab kuch fake/test se chala hai, asli Telegram, Pinterest, Gumroad, image API, Vercel domain par nahi. Browser se login+kharidari (Obscura) jaan-boojh kar nahi banaya. CJ key zip mein khali hai: purani key regenerate kar lo.
+
+NAYA v22.0 (baaki frameworks: ebook + browser agent + alag website deploy):
+- Menu 'Ebook business' (Business switchboard par ON karo): ebook AI se (AI page par model chahiye), printable planner se (bina AI) ya apne text/PDF se banta hai; PDF + cover khud. Naya ebook DRAFT rehta hai: padh kar 'List karo' (ya auto-list). Alag ebook website: storefront-sites/ebook ya <site>/ebooks.html. UPI/manual mein bank dekh kar 'Mark paid', Razorpay mein khud; paid hote hi download link khulta hai.
+- Menu 'Browser agent (Obscura)' (sirf dropship): jin supplier sites ki API nahi, unke product pages Obscura (ya koi CDP browser) padhta hai -> draft product + price/stock watch. Obscura exe ka path ya CDP address Browser page par daalo, 'Chalu' tick karo.
+- CAPTCHA: agent khud solve NAHI karta. Dikhte hi ruk jaata hai, Telegram/Alerts/companion se batata hai, tum Browser page ke 'Live view' mein khud solve karke 'Solved, continue' dabate ho; wo wahin se aage chalta hai.
+- Business switchboard mein har business ke card mein 'Deploy': Vercel CLI se us business ki alag website apne alag Vercel project par chadh jaati hai, link khud bhar jaata hai. Ek baar ho jaye to Start par wo sites bhi refresh hoti hain (backend ka Render URL pehle Start se jud chuka ho).
+- Naya package reportlab (PDF ke liye): run_local.bat khud install kar deta hai.
+- Sach: ebook payment/AI, Obscura ke flags, Vercel deploy asli account par chale nahi (fake se test). AI ka likha pehla draft hai. Browser se kharidari/login nahi hota; browser wale product ka order haath se jaata hai. Sirf is computer par chalta hai.
+
+NAYA v20.0 (alag-alag business, ek switchboard):
+- Menu 'Business switchboard': affiliate, print-on-demand, dropship ka alag ON/OFF. Jo tick karo unhe ek saath Start/Stop; band business ke sirf apne agents sote hain. Ebook bhi ab chalta hai (v21).
+- Menu 'Print-on-demand': agent slogan wale designs banata hai (code se bani typography, AI photo nahi), Printful/Printify ki API se t-shirt, hoodie, mug, phone case, poster, tote, bottle, mouse pad, sticker banwata hai, margin theek ho to store par lagata hai. Print aur shipping supplier karta hai.
+  Pehle Programs page se Printful ya Printify jodo. Printful design ko public link se leta hai (Render par chalao); local mein Printify use karo.
+- Har business ki apni website: zip ke storefront-sites/ folder mein affiliate/, pod/, dropship/, ebook/ (config.js mein SHOP_BIZ set hai). Har ek ko apne Vercel project par deploy karo, link Business page par likho. (v22: Business page ka Deploy button ye khud karta hai.)
+- Naya package Pillow hai (designs ke liye): run_local.bat khud install kar deta hai.
+- Sach: Printful/Printify ke naye API calls yaad se likhe hain, asli account par chale nahi; kisi product type ka naam supplier ke catalog mein na mile to POD page par error dikhega.
+
+NAYA v19.0 (poora project affiliate business):
+- Default mode ab AFFILIATE: cart/order/supplier/CJ key nahi. Dropship menu aur agents so gaye (Settings > Business mode se wapas chalu).
+- Menu 'Earnings (kamai)': Awin / impact.com / CJ Affiliate ki API se asli commission (pending/approved/paid), har ghante. Dashboard par clicks aaj/hafta, kamai 30 din, kamai per click. Hum andaza nahi lagate.
+- Click par product ka sub-id lagta hai (Awin clickref, impact subId1, CJ sid) taaki kamai product se judi dikhe.
+- Website par sirf 'Buy at ...' links; cart/checkout band.
+- Sach: Awin endpoint docs se; impact aur CJ ka request/response yaad se likha hai, kisi asli account par chala nahi. Render server ka apna database hai: wahan ke admin mein bhi program jodo.
+- Apni CJ Dropshipping key chat mein share ho chuki hai: CJ dashboard se naya key banao aur API Keys page par daalo (agar dropship mode chahiye).
+
+NAYA v18.0:
+- Menu "Affiliate + POD (30)": 30 connectors (affiliate networks, Amazon/eBay, Printful/Printify...), commission ke hisaab se rank. Affiliate products website par "Buy at ..." ke saath aate hain; hum clicks ginte hain, kamai network dashboard mein dikhti hai.
+- Start dabane par Render ka code aur Vercel ki website khud update hoti hai (purana ho to). GitHub login na ho to warning, Start phir bhi chalta hai.
+- Chhoti ki awaaz zyada insaani aur surili; panel mein awaaz chunne ka dropdown hai.
+- Sach: commission % programs ke bataye hue numbers hain (source link ke saath); asli accounts par live test nahi hua.
+
+v17.0:
+- AI saathi "Chhoti": har page ke neeche-right avatar. Click karo: chat + voice + mic. Project ka code SIRF padh sakti hai (edit/delete/run nahi). Naya alert/error aaye to khud bolti hai, aur chup rehne par shop ki sachchi baat bolti hai. Awaaz browser ki hai (Chrome/Edge best); pehle page par ek click karna padta hai. Awaaz band: panel ke checkbox.
+- Kuch fake nahi: CJ key ke bina koi nakli product/order nahi banta. CJ connection start par khud test hoti hai (Connected/ready).
+- /agents/run-all crash (sim_tick) fix. Ctrl+C par faltu cache saaf karke Goodbye bolta hai.
+- Rehearsal mode ek simulation hai (label ke saath). Price Scout/Strategy ko eBay key chahiye.
+
+v16.7 (tumhare log + Alerts screenshot se):
+- FIX CJ 'HTTP 429': CJ 1 call/second deti hai. Ab saare agents ke CJ calls 1 second ke gap se chalte hain aur 429 par khud dobara try hota hai. 'Could not read supplier data' alerts band.
+- FIX galat 'Out of stock' hide: browse aur stock ab ek hi warehouse (Ship-from, default CN) se; sirf stock wale variants import hote hain.
+- Kam calls: product data cache, import dobara list nahi karta.
+- Purane alerts: Alerts page par 'Sab ho gaya mark karo'. Jo products US-warehouse stock ki wajah se hidden hue wo hidden rahenge; naye products CN stock wale aayenge.
+v16.6:
+- Website jodo page par 'GitHub repo private karo' button: repo sirf tumhare GitHub account ko dikhega. Uske baad Render ko GitHub access dena padega (Render dashboard > Account Settings > GitHub > Configure, is repo ko allow karo), warna naya code build nahi hoga. Ya seedha GitHub: repo > Settings > Danger Zone > Change visibility.
+v16.5:
+- FIX (tumhare log se): Start ke baad store live tha par products nahi aaye, kyunki koi agent khud CJ se product import nahi karta tha. Ab Catalog agent khud chalta hai: keywords se CJ mein dhundta hai, import karta hai, asli stock/price padhta hai, bikne layak products website par lagata hai (har 30 min, target tak). Catalog page par keywords/target set karo, 'Abhi chalao' se turant.
+- Start Render par products aaye ya nahi 3 minute tak dekhta hai aur log mein batata hai.
+- AI Advisor bina AI model ke bhi built-in jaanch karta hai.
+- Sach: Price Scout ko eBay key chahiye, Strategy usi ke prices par chalti hai. Key ke bina ye 2 agents kuch nahi karte. CJ par live test nahi hua.
+v16.4:
+- FIX: GitHub 'files upload ne mana kiya (404) Not Found'. Karan: keep-alive workflow file ke liye token ko 'workflow' permission chahiye. Ab login mein wo permission mangta hai; purane login par us ek file ke bina baaki code upload ho jata hai (log mein warning).
+- Code review: unused imports hataye, naya smoke test har page par server error pakadta hai.
+v16.3:
+- FIX: Neon 'What organization would you like to use?' par Start ruk jata tha. Ab organization khud chun kar --org-id ke saath chalata hai.
+v16.2:
+- FIX: Neon 'CLI ka jawab padh nahi paya' (neonctl JSON ke saath banner/warning chhapta tha). Ab output se JSON khud nikalta hai, table bhi padh leta hai, aur fail ho to error mein CLI ka asli output dikhata hai.
+v16.1:
+- FIX: Start par 'NoneType object has no attribute get' (Render par koi service na ho to CLI `null` deta tha). Ab khali account par Start seedha sab banata hai.
+- Start ab login bhi khud karwata hai aur detection (mila / nahi mila / pata nahi) Website jodo page par dikhata hai.
+- Sach: CLI commands asli Render/GitHub/Neon/Vercel par live nahi chale (tests nakli CLI se). Pehla asli Start hi asli test hai; galti aaye to Diagnostics page dekho.
+v16:
+- Website jodo page: "Start se pehle jaanch" (kuch badle bina dikhata hai kya ready hai/kya missing) aur
+  "Render par naya code bhejo" (zip update karne ke baad: code GitHub par jata hai, Render build karke chalata hai).
+- Start ke log mein agar Render par purana version chal raha ho to warning aati hai.
+Detail: docs/WEBSITE_DEPLOY.md

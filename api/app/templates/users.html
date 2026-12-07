@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "partials/_macros.html" import csrf with context %}
+{% block title %}Account - AIO Autonomous Business Framework{% endblock %}
+{% block content %}
+<div class="mb-5"><h1 class="display text-3xl font-extrabold">Account</h1>
+  <p class="muted mt-1 max-w-[70ch]">Sirf ek internal account hai ({{ admin }}) aur usi ke paas full control hai. Yahan sirf us account ka 2FA (extra login security) hai.</p></div>
+<div class="grid lg:grid-cols-2 gap-6">
+<section class="panel"><div class="panel-h"><h2 class="display text-lg font-bold">2FA</h2><span class="chip {{ 'chip-ok' if totp_on else 'chip-off' }}">{{ 'ON' if totp_on else 'OFF' }}</span></div>
+  <div class="panel-b grid gap-3 text-sm">
+  {% if totp_on %}<p>Login par password ke saath authenticator ka 6-digit code lagta hai. Phone kho jaye to PC par <code>python scripts\local_run.py --disable-2fa</code> chalao.</p>
+    <form method="post" action="/users/2fa/off" class="flex gap-2 items-end">{{ csrf() }}<div><label class="f" for="of">Current code</label><input class="in" id="of" name="code" inputmode="numeric" required style="width:9rem"><span class="help" style="display:block">Authenticator app ka abhi dikh raha 6-digit code (har 30 second mein badalta hai).</span></div><button class="btn btn-ghost btn-sm">Turn 2FA off</button></form>
+  {% elif pending %}<p>1) Authenticator app (Google/Microsoft Authenticator, Authy) kholo, "Enter setup key" chuno.<br>2) Account: <b>{{ admin }}</b>, key: <code style="word-break:break-all">{{ pending }}</code>, type: time-based.<br>3) App ka 6-digit code yahan daalo:</p>
+    <form method="post" action="/users/2fa/confirm" class="flex gap-2 items-end">{{ csrf() }}<div><label class="f" for="cf">Code</label><input class="in" id="cf" name="code" inputmode="numeric" required style="width:9rem"><span class="help" style="display:block">Authenticator app ka abhi dikh raha 6-digit code (har 30 second mein badalta hai).</span></div><button class="btn btn-accent btn-sm">Turn 2FA on</button></form>
+  {% else %}<p>Password leak ho jaye tab bhi koi andar na aa sake. Ye account ki apni security hai, kisi doosre user se koi lena dena nahi. Internet par (VPS) chalate ho to zaroor on karo.</p>
+    <form method="post" action="/users/2fa/start">{{ csrf() }}<button class="btn btn-accent btn-sm">Set up 2FA</button></form>{% endif %}</div></section></div>
+{% endblock %}

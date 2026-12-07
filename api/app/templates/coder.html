@@ -1,0 +1,724 @@
+{% extends "base.html" %}
+{% from "partials/_macros.html" import csrf with context %}
+{% block title %}AI Coder Agents - AIO Autonomous Business Framework{% endblock %}
+{% block livemode %}off{% endblock %}
+{% block content %}
+{% set status_label = {'pending': 'Faisla baaki', 'applied': 'Ho gaya', 'rejected': 'Reject kiya', 'failed': 'Fail hua', 'note': 'Jaankari', 'reverted': 'Wapas kar diya (test fail)'} %}
+<link rel="stylesheet" href="/static/codemirror/lib/codemirror.css">
+<link rel="stylesheet" href="/static/codemirror/theme-cheapedeal.css">
+
+<div class="mb-5"><h1 class="display text-3xl font-extrabold">AI Coder Agents</h1>
+  <p class="muted mt-1 max-w-[80ch]"><b>IDE</b> tab mein poore project ka file-tree hai - kisi bhi allowed file ko khud khol kar dekho, syntax-highlighted editor mein edit karo aur seedha save karo (apna manual change - AI yahan kuch nahi likhta). <b>AI Review</b> tab mein tumhara connected AI model is project ke apne hi agents ko ek-ek karke padhta hai aur fix ka sujhaav deta hai - usme kuch bhi file mein tabhi likha jaata hai jab tum khud <b>Accept</b> dabao, aur uske pehle backup + poora test suite chalta hai.</p></div>
+
+<div class="flex gap-2 mb-5" role="tablist" aria-label="AI Coder Agents view">
+  <a class="btn btn-sm {{ 'btn-accent' if tab == 'ide' }}" role="tab" aria-selected="{{ 'true' if tab == 'ide' else 'false' }}" href="/coder">IDE (file browser + editor)</a>
+  <a class="btn btn-sm {{ 'btn-accent' if tab == 'review' }}" role="tab" aria-selected="{{ 'true' if tab == 'review' else 'false' }}" href="/coder?tab=review">AI Review (agents, suggestions, push live)</a>
+</div>
+
+{% if not ai_on %}
+<div class="panel panel-b mb-5 text-sm">AI model abhi set nahi hai. Pehle <a href="/assistant">AI Assistant</a> page par Base URL + API key + model bharo, phir yahan wapas aao.</div>
+{% endif %}
+
+{% if tab == 'ide' %}
+<section class="panel mb-5" aria-labelledby="ide-h"><div class="panel-h"><h2 id="ide-h" class="display text-lg font-bold">Project IDE</h2>
+  <span class="text-sm" id="ide-test-status">Pichla test: <b>{{ {'true':'PASS','false':'FAIL'}.get(last_test_ok, 'chalaya nahi') }}</b>{% if last_test_at %} ({{ last_test_at }}){% endif %}</span></div>
+  <div class="panel-b">
+  <p class="help mb-3">Left mein poore project ka naksha hai (jo kuch AI bhi padh sakta hai - secret/data/binary files isme nahi hain). Purple dot <span style="color:#6A4CFF;font-weight:700">&#9679;</span> us file par hai jiske liye AI Review tab mein koi sujhaav abhi bhi pending hai. Ek saath kai files tabs mein khol sakte ho, editor ke right mein ek chhota minimap hai poore code ka, aur neeche ek real <b>Terminal</b> hai (koi bhi command chalao, jaise apne computer ke terminal mein) - dekho module docstring (services/ide.py) agar security samajhni ho. Right mein <b>Chat</b> hai - jaise Claude Code mein hota hai, waise hi: jo chahiye likho, AI poora project padh/dhoondh kar seedha file mein likh deta hai (koi Accept click nahi), uske foran baad poora test suite chalta hai, aur test FAIL ho to usi turn ka badlav apne aap wapas purana kar diya jaata hai - tumhe sirf result dikhega. Chat ka input-box niche-daayein se resize kar sakte ho, aur chat panel ki width bhi edit/chat ke beech ki line kheench kar.</p>
+  <div class="ide-wrap ide-shell">
+    <div class="ide-pane ide-pane-tree">
+      <div class="ide-pane-head"><h3 class="font-bold text-sm">Files</h3></div>
+      <input class="in" id="ide-filter" placeholder="File dhoondo (jaise pod_agent.py)">
+      <div class="ide-tree" id="ide-tree" role="tree" aria-label="Project files"></div>
+    </div>
+    <div class="ide-pane ide-pane-main">
+      <div class="ide-toolbar ide-pane-head">
+        <button class="btn btn-accent btn-sm" id="ide-save" disabled>Save</button>
+        <button class="btn btn-ghost btn-sm" id="ide-delete" disabled>Delete</button>
+        <span style="flex:1"></span>
+        <button class="btn btn-ghost btn-sm" id="ide-test">Test Chalao</button>
+      </div>
+      <div class="ide-tabs" id="ide-tabs" role="tablist" aria-label="Open files"></div>
+      <div class="ide-quickrow">
+        <input class="in" id="ide-newpath" placeholder="Nayi file ka path, jaise api/app/services/my_file.py" style="max-width:28rem">
+        <button class="btn btn-ghost btn-sm" id="ide-new">+ Nayi file</button>
+      </div>
+      <div class="ide-pane-body">
+        <div id="ide-msg" class="help" role="status"></div>
+        <div class="ide-editor-row" id="ide-editor-row">
+          <div id="ide-editor-holder" class="ide-editor" style="display:none"></div>
+          <div id="ide-minimap" class="ide-minimap" style="display:none" title="Poore code ka mini-preview - click/drag karke jump karo" aria-hidden="true">
+            <pre id="ide-minimap-code"></pre>
+            <div id="ide-minimap-viewport" class="ide-minimap-viewport"></div>
+          </div>
+        </div>
+        <div id="ide-empty" class="ide-empty">Koi file khuli nahi hai.<br>Left ke file-tree se ek file par click karo.</div>
+        <div id="ide-sugg" class="grid gap-2"></div>
+      </div>
+      <div class="ide-terminal" id="ide-terminal">
+        <div class="ide-terminal-head"><span class="tabbtn active">Terminal</span><span style="flex:1"></span>
+          <button type="button" class="btn btn-ghost btn-sm" id="ide-term-clear">Clear</button></div>
+        <div class="ide-terminal-log" id="ide-term-log" role="log" aria-label="Terminal output"></div>
+        <form id="ide-term-form" class="ide-terminal-input-row">
+          <span class="prompt" aria-hidden="true">$</span>
+          <label class="sr-only" for="ide-term-input">Shell command</label>
+          <input class="in" id="ide-term-input" placeholder="jaise: pip install requests  /  python run.py" autocomplete="off" spellcheck="false">
+          <button class="btn btn-accent btn-sm" id="ide-term-send" type="submit">Run</button>
+        </form>
+      </div>
+    </div>
+    <div class="ide-resize-v" id="ide-chat-resize" title="Chat panel ki width kheencho" aria-hidden="true"></div>
+    <div class="ide-chat ide-pane ide-pane-chat" id="ide-chat-pane">
+      <div class="ide-chat-head ide-pane-head"><h3 class="font-bold text-sm">Chat - jo chahiye likho</h3>
+        <button type="button" class="btn btn-ghost btn-sm" id="ide-chat-clear" title="Sirf is screen se chat hatao - file-changes ka record 'AI Review' tab mein bana rahega">Clear</button></div>
+      <div class="ide-pane-body">
+      <div class="ide-chat-log" id="ide-chat-log" role="log" aria-live="polite" aria-label="Chat history">
+        {% if not chat_history %}<div class="ide-chat-empty" id="ide-chat-empty-ph">Abhi koi history nahi hai.<br>Neeche likho: jaise "is page mein ek naya field jodo" ya "ye bug fix karo".</div>{% endif %}
+        {% for s in chat_history %}
+        <div class="ide-chat-changes">
+          <p class="help">{{ s.created_at|dt if s.created_at else '' }}</p>
+          <ul><li><code>{{ s.file }}</code> - {% if s.status == 'applied' %}<span style="color:#6FCF97">&#10003; Likh diya</span>{% elif s.status == 'reverted' %}<span style="color:#F2C94C">&#8634; Wapas kar diya (test fail)</span>{% else %}<span style="color:#EB5757">&#10007; {{ s.result }}</span>{% endif %}
+            <div class="help">{{ s.why }}</div></li></ul>
+        </div>
+        {% endfor %}
+      </div>
+      <form id="ide-chat-form">
+        <textarea class="in" id="ide-chat-input" rows="2" placeholder="jaise: is page mein ek naya field jodo / ye bug fix karo / is feature ko poora karo" {{ 'disabled' if not ai_on }}></textarea>
+        <div class="ide-chat-form-row mt-2">
+          <span class="help" style="flex:1">Enter = bhejo &middot; Shift+Enter = nayi line &middot; neeche-daayein se size</span>
+          <button class="btn btn-accent btn-sm" id="ide-chat-send" type="submit" {{ 'disabled' if not ai_on }}>Bhejo</button>
+        </div>
+      </form>
+      </div>
+    </div>
+  </div>
+  </div></section>
+
+<script src="/static/codemirror/lib/codemirror.js"></script>
+<script src="/static/codemirror/mode/python/python.js"></script>
+<script src="/static/codemirror/mode/xml/xml.js"></script>
+<script src="/static/codemirror/mode/javascript/javascript.js"></script>
+<script src="/static/codemirror/mode/css/css.js"></script>
+<script src="/static/codemirror/mode/htmlmixed/htmlmixed.js"></script>
+<script src="/static/codemirror/mode/markdown/markdown.js"></script>
+<script src="/static/codemirror/mode/yaml/yaml.js"></script>
+<script src="/static/codemirror/mode/shell/shell.js"></script>
+<script src="/static/codemirror/mode/properties/properties.js"></script>
+<script src="/static/codemirror/mode/toml/toml.js"></script>
+<script src="/static/codemirror/addon/selection/active-line.js"></script>
+<script src="/static/codemirror/addon/edit/matchbrackets.js"></script>
+<script>
+(function(){
+  "use strict";
+  var IDE_TREE = {{ ide_tree|tojson }};
+  var IDE_PENDING = {{ pending_by_file|tojson }};
+  var CSRF = (function(){ try { return JSON.parse(document.body.getAttribute('hx-headers') || '{}')['X-CSRF-Token'] || ''; } catch (e) { return ''; } })();
+
+  function escapeHtml(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function post(url, data){ return fetch(url, {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','X-CSRF-Token':CSRF}, body: JSON.stringify(data)}).then(function(r){ return r.json(); }); }
+  function get(url){ return fetch(url, {credentials:'same-origin'}).then(function(r){ return r.json(); }); }
+
+  var treeEl = document.getElementById('ide-tree');
+  var saveBtn = document.getElementById('ide-save');
+  var delBtn = document.getElementById('ide-delete');
+  var testBtn = document.getElementById('ide-test');
+  var testStatusEl = document.getElementById('ide-test-status');
+  var newBtn = document.getElementById('ide-new');
+  var newPathInput = document.getElementById('ide-newpath');
+  var msgEl = document.getElementById('ide-msg');
+  var editorHolder = document.getElementById('ide-editor-holder');
+  var emptyEl = document.getElementById('ide-empty');
+  var suggEl = document.getElementById('ide-sugg');
+  var filterInput = document.getElementById('ide-filter');
+  var tabsEl = document.getElementById('ide-tabs');
+  var minimapEl = document.getElementById('ide-minimap');
+  var minimapCode = document.getElementById('ide-minimap-code');
+  var minimapViewport = document.getElementById('ide-minimap-viewport');
+
+  var cm = null, currentPath = '', loading = false;
+  // v24.19: multiple files can be open at once, each keeping its OWN CodeMirror Doc (cm.swapDoc() switches between
+  // them instantly, with no re-fetch and no lost unsaved edits) - {path, doc, dirty, mode} per open tab.
+  var OPEN_TABS = [], activeIdx = -1;
+  function findTab(path){ return OPEN_TABS.findIndex(function(t){ return t.path === path; }); }
+
+  function hasSugg(path){ return !!(IDE_PENDING[path] && IDE_PENDING[path].length); }
+
+  // Purely cosmetic (v24.18) - a small colour dot per file extension, the same "what kind of file is this at a
+  // glance" cue a real code editor's file tree gives you. Never affects which file opens on click or anything else.
+  var EXT_DOT = {py:'#6FA8FF', html:'#FF9F5A', htm:'#FF9F5A', css:'#C792EA', js:'#F2C94C', json:'#F2C94C',
+    md:'#9AA0A6', yml:'#5FE0A8', yaml:'#5FE0A8', toml:'#5FE0A8', ini:'#5FE0A8', env:'#5FE0A8',
+    sh:'#4FD1C5', bat:'#4FD1C5'};
+  function dotColorFor(name){ var i = name.lastIndexOf('.'); var ext = i === -1 ? '' : name.slice(i + 1).toLowerCase(); return EXT_DOT[ext] || '#5A6068'; }
+
+  function buildTree(node, container){
+    var ul = document.createElement('ul'); ul.className = 'ide-node';
+    (node.children || []).forEach(function(child){
+      var li = document.createElement('li');
+      li.className = child.type === 'dir' ? 'ide-dir' : 'ide-file';
+      var row = document.createElement('div');
+      row.className = 'ide-row' + (child.type === 'file' && hasSugg(child.path) ? ' has-sugg' : '');
+      if (child.type === 'file'){
+        var dot = document.createElement('span'); dot.className = 'ide-file-dot'; dot.style.background = dotColorFor(child.name); dot.setAttribute('aria-hidden', 'true');
+        row.appendChild(dot);
+        row.appendChild(document.createTextNode(child.name));
+      } else {
+        row.textContent = child.name;
+      }
+      row.dataset.path = child.path;
+      row.setAttribute('role', child.type === 'dir' ? 'treeitem' : 'treeitem');
+      li.appendChild(row);
+      if (child.type === 'dir'){
+        row.addEventListener('click', function(){ li.classList.toggle('expanded'); });
+        buildTree(child, li);
+      } else {
+        row.addEventListener('click', function(){ openFile(child.path); });
+      }
+      ul.appendChild(li);
+    });
+    container.appendChild(ul);
+  }
+  buildTree(IDE_TREE, treeEl);
+
+  function expandTo(path){
+    var row = treeEl.querySelector('.ide-row[data-path="' + path.replace(/"/g, '\\"') + '"]');
+    var li = row && row.closest('li');
+    var dir = li && li.parentElement && li.parentElement.closest('li.ide-dir');
+    while (dir){ dir.classList.add('expanded'); dir = dir.parentElement && dir.parentElement.closest('li.ide-dir'); }
+  }
+  Object.keys(IDE_PENDING).forEach(expandTo);
+
+  filterInput.addEventListener('input', function(){
+    var q = filterInput.value.trim().toLowerCase();
+    var allLis = treeEl.querySelectorAll('li');
+    allLis.forEach(function(li){ li.style.display = ''; });
+    if (!q) return;
+    treeEl.querySelectorAll('li.ide-file').forEach(function(li){
+      var row = li.querySelector('.ide-row');
+      var match = row.dataset.path.toLowerCase().indexOf(q) !== -1;
+      li.style.display = match ? '' : 'none';
+      if (match){
+        var dir = li.parentElement && li.parentElement.closest('li.ide-dir');
+        while (dir){ dir.style.display = ''; dir.classList.add('expanded'); dir = dir.parentElement && dir.parentElement.closest('li.ide-dir'); }
+      }
+    });
+  });
+
+  function ensureEditor(){
+    if (cm) return cm;
+    emptyEl.style.display = 'none';
+    editorHolder.style.display = 'block';
+    if (minimapEl) minimapEl.style.display = 'block';
+    cm = CodeMirror(editorHolder, {lineNumbers: true, theme: 'cheapedeal', styleActiveLine: true, matchBrackets: true, viewportMargin: 40, tabSize: 4, indentUnit: 4});
+    cm.on('change', function(){ if (!loading) refreshMinimap(); });
+    cm.on('scroll', syncMinimapViewport);
+    return cm;
+  }
+
+  // ---- v24.19: a lightweight minimap - NOT a 3rd-party addon, just the same text at a tiny font-size, plus a
+  // highlight box over the currently-visible range that drives (and is driven by) the real editor's scroll.
+  function refreshMinimap(){
+    if (!cm || !minimapCode) return;
+    minimapCode.textContent = cm.getValue();
+    syncMinimapViewport();
+  }
+  function syncMinimapViewport(){
+    if (!cm || !minimapViewport) return;
+    var info = cm.getScrollInfo();
+    if (!info.height) return;
+    minimapViewport.style.top = Math.min(100, (info.top / info.height) * 100) + '%';
+    minimapViewport.style.height = Math.max(2, Math.min(100, (info.clientHeight / info.height) * 100)) + '%';
+  }
+  function minimapScrollTo(clientY){
+    if (!cm || !minimapEl) return;
+    var rect = minimapEl.getBoundingClientRect();
+    var pct = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+    var info = cm.getScrollInfo();
+    cm.scrollTo(null, pct * info.height - info.clientHeight / 2);
+  }
+  var minimapDrag = false;
+  if (minimapEl){
+    minimapEl.addEventListener('mousedown', function(e){ minimapDrag = true; minimapScrollTo(e.clientY); e.preventDefault(); });
+    window.addEventListener('mousemove', function(e){ if (minimapDrag) minimapScrollTo(e.clientY); });
+    window.addEventListener('mouseup', function(){ minimapDrag = false; });
+  }
+
+  // ---- v24.19: tab bar for multiple open files -------------------------------------------------
+  function renderTabs(){
+    tabsEl.innerHTML = '';
+    OPEN_TABS.forEach(function(t, i){
+      var el = document.createElement('div');
+      el.className = 'ide-tab' + (i === activeIdx ? ' active' : '') + (t.dirty ? ' dirty' : '');
+      el.setAttribute('role', 'tab');
+      el.title = t.path;
+      var dot = document.createElement('span'); dot.className = 'ide-file-dot'; dot.style.background = dotColorFor(t.path);
+      var nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = t.path.split('/').pop();
+      var dirty = document.createElement('span'); dirty.className = 'dirty-dot'; dirty.setAttribute('aria-hidden', 'true');
+      var x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.setAttribute('aria-label', 'Close ' + t.path); x.textContent = '×';
+      el.appendChild(dot); el.appendChild(nm); el.appendChild(dirty); el.appendChild(x);
+      el.addEventListener('click', function(e){ if (e.target !== x) activateTab(i); });
+      x.addEventListener('click', function(e){ e.stopPropagation(); closeTabAt(i, false); });
+      tabsEl.appendChild(el);
+    });
+  }
+
+  function activateTab(i){
+    if (i < 0 || i >= OPEN_TABS.length) return;
+    activeIdx = i;
+    var t = OPEN_TABS[i];
+    currentPath = t.path;
+    var editor = ensureEditor();
+    loading = true;
+    editor.swapDoc(t.doc);
+    editor.setOption('mode', t.mode);
+    loading = false;
+    saveBtn.disabled = !t.dirty;
+    delBtn.disabled = false;
+    renderTabs();
+    markSuggestions(t.path);
+    refreshMinimap();
+  }
+
+  function closeTabAt(i, skipDirtyConfirm){
+    var t = OPEN_TABS[i];
+    if (!t) return;
+    if (!skipDirtyConfirm && t.dirty && !confirm('"' + t.path + '" mein unsaved changes hain. Band karoge to wo chale jayenge. Pakka?')) return;
+    OPEN_TABS.splice(i, 1);
+    if (!OPEN_TABS.length){
+      activeIdx = -1; currentPath = '';
+      editorHolder.style.display = 'none';
+      if (minimapEl) minimapEl.style.display = 'none';
+      emptyEl.style.display = 'flex';
+      treeEl.querySelectorAll('.ide-row.open').forEach(function(r){ r.classList.remove('open'); });
+      saveBtn.disabled = true; delBtn.disabled = true;
+      suggEl.innerHTML = '';
+      renderTabs();
+      return;
+    }
+    if (activeIdx >= i) activeIdx = Math.max(0, activeIdx - 1);
+    activateTab(activeIdx);
+  }
+
+  function markSuggestions(path){
+    suggEl.innerHTML = '';
+    treeEl.querySelectorAll('.ide-row.open').forEach(function(r){ r.classList.remove('open'); });
+    var row = treeEl.querySelector('.ide-row[data-path="' + path.replace(/"/g, '\\"') + '"]');
+    if (row) row.classList.add('open');
+    if (!cm) return;
+    cm.getAllMarks().forEach(function(m){ m.clear(); });
+    var list = IDE_PENDING[path] || [];
+    if (!list.length) return;
+    var text = cm.getValue();
+    list.forEach(function(s){
+      var first = text.indexOf(s.find);
+      var stale = first === -1 || text.indexOf(s.find, first + 1) !== -1;
+      var box = document.createElement('div'); box.className = 'ide-suggbox';
+      box.innerHTML =
+        '<b class="text-sm">' + escapeHtml(s.agent) + ' &middot; ' + escapeHtml(s.skill) + '</b>' +
+        '<p class="text-sm mt-1" style="white-space:pre-wrap">' + escapeHtml(s.why) + '</p>' +
+        (stale ? '<p class="help" style="color:#EB5757">Ye file badal chuki hai, yahan highlight nahi dikha sakte - "AI Review" tab se dekho.</p>' : '') +
+        '<div class="flex gap-2 mt-2">' +
+        '<form method="post" action="/coder/accept/' + s.id + '">{{ csrf() }}<input type="hidden" name="next" value="/coder"><button class="btn btn-accent btn-sm">Accept</button></form>' +
+        '<form method="post" action="/coder/reject/' + s.id + '">{{ csrf() }}<input type="hidden" name="next" value="/coder"><button class="btn btn-ghost btn-sm">Reject</button></form>' +
+        '</div>';
+      suggEl.appendChild(box);
+      if (!stale){
+        var from = cm.posFromIndex(first), to = cm.posFromIndex(first + s.find.length);
+        cm.markText(from, to, {className: 'cm-ai-suggest'});
+      }
+    });
+  }
+
+  function openFile(path){
+    var existing = findTab(path);
+    if (existing !== -1){ activateTab(existing); return; }
+    msgEl.textContent = '';
+    get('/coder/file?path=' + encodeURIComponent(path)).then(function(res){
+      if (!res.ok){ msgEl.textContent = res.error || 'File nahi khul paayi.'; return; }
+      var mode = res.lang || '';
+      mode = mode === 'htmlmixed' ? 'htmlmixed' : mode;
+      var doc = new CodeMirror.Doc(res.content, mode);
+      doc.on('change', function(){
+        if (loading) return;
+        var t = OPEN_TABS[findTab(path)];
+        if (t && !t.dirty){ t.dirty = true; renderTabs(); }
+        saveBtn.disabled = false;
+      });
+      OPEN_TABS.push({path: path, doc: doc, dirty: false, mode: mode});
+      activateTab(OPEN_TABS.length - 1);
+    }).catch(function(){ msgEl.textContent = 'File load nahi hui (network/server error).'; });
+  }
+
+  saveBtn.addEventListener('click', function(){
+    if (!currentPath || !cm) return;
+    saveBtn.disabled = true;
+    msgEl.textContent = 'Save ho raha hai...';
+    post('/coder/file/save', {path: currentPath, content: cm.getValue()}).then(function(res){
+      msgEl.textContent = res.message || (res.ok ? 'Save ho gaya.' : 'Save nahi hua.');
+      if (res.ok){
+        var t = OPEN_TABS[findTab(currentPath)];
+        if (t){ t.dirty = false; renderTabs(); }
+      } else {
+        saveBtn.disabled = false;
+      }
+      markSuggestions(currentPath);
+    }).catch(function(){ msgEl.textContent = 'Save nahi hua (network/server error).'; saveBtn.disabled = false; });
+  });
+
+  delBtn.addEventListener('click', function(){
+    if (!currentPath) return;
+    if (!confirm('"' + currentPath + '" delete karni hai? (Pichla content data/code_edits_backup/ mein rakha rahega.)')) return;
+    var path = currentPath;
+    post('/coder/file/delete', {path: path}).then(function(res){
+      msgEl.textContent = res.message || '';
+      if (!res.ok) return;
+      var row = treeEl.querySelector('.ide-row[data-path="' + path.replace(/"/g, '\\"') + '"]');
+      var li = row && row.closest('li');
+      if (li) li.remove();  // tree updated in place - a full reload would also throw away every OTHER open tab's edits
+      var idx = findTab(path);
+      if (idx !== -1) closeTabAt(idx, true);  // the file is gone either way, so its own "unsaved changes" confirm is moot
+    }).catch(function(){ msgEl.textContent = 'Delete nahi hua (network/server error).'; });
+  });
+
+  newBtn.addEventListener('click', function(){
+    var path = newPathInput.value.trim();
+    if (!path){ msgEl.textContent = 'Pehle nayi file ka path likho.'; return; }
+    post('/coder/file/new', {path: path}).then(function(res){
+      msgEl.textContent = res.message || '';
+      if (!res.ok) return;
+      if (OPEN_TABS.some(function(t){ return t.dirty; }) &&
+          !confirm('Doosre tabs mein unsaved changes hain - naya file-list dikhane ke liye page reload hoga, aur wo changes chale jayenge. Reload karein?')) return;
+      location.reload();
+    }).catch(function(){ msgEl.textContent = 'Nayi file nahi ban paayi (network/server error).'; });
+  });
+
+  testBtn.addEventListener('click', function(){
+    testBtn.disabled = true;
+    var prev = testStatusEl.innerHTML;
+    testStatusEl.textContent = 'Test chal raha hai (kuch minute lag sakte hain)...';
+    post('/coder/test-run', {}).then(function(res){
+      testBtn.disabled = false;
+      var r = res.result || {};
+      testStatusEl.innerHTML = 'Pichla test: <b>' + (r.ok ? 'PASS' : 'FAIL') + '</b> - ' + escapeHtml(r.summary || '');
+    }).catch(function(){ testBtn.disabled = false; testStatusEl.innerHTML = prev; msgEl.textContent = 'Test chalaya nahi ja saka (network/server error).'; });
+  });
+
+  window.addEventListener('beforeunload', function(e){ if (OPEN_TABS.some(function(t){ return t.dirty; })){ e.preventDefault(); e.returnValue = ''; } });
+
+  // ---- v24.19: Terminal panel - one real shell command at a time, run in the project folder. See services/ide.py's
+  // run_command() docstring for the security model (deliberately un-sandboxed, exactly like the owner's own terminal).
+  // Nothing here is saved anywhere - the log lives only in this browser tab; reloading the page clears it.
+  var termLog = document.getElementById('ide-term-log');
+  var termForm = document.getElementById('ide-term-form');
+  var termInput = document.getElementById('ide-term-input');
+  var termSend = document.getElementById('ide-term-send');
+  var termClear = document.getElementById('ide-term-clear');
+  var TERM_HISTORY = [], termHistIdx = -1;
+
+  function termLine(text, cls){
+    var p = document.createElement('div');
+    if (cls) p.className = cls;
+    p.textContent = text;
+    termLog.appendChild(p);
+    termLog.scrollTop = termLog.scrollHeight;
+  }
+
+  if (termForm) termForm.addEventListener('submit', function(e){
+    e.preventDefault();
+    var cmd = termInput.value;
+    if (!cmd.trim()) return;
+    TERM_HISTORY.push(cmd);
+    termHistIdx = TERM_HISTORY.length;
+    termLine(cmd, 'cmdline');
+    termInput.value = '';
+    termInput.disabled = true; termSend.disabled = true;
+    post('/coder/terminal', {cmd: cmd}).then(function(res){
+      if (res.out) termLine(res.out.replace(/\n+$/, ''), res.ok ? '' : 'err');
+      if (res.timed_out) termLine('(command timeout ho gayi - rok di gayi.)', 'err');
+    }).catch(function(){ termLine('Network/server error - dobara try karo.', 'err'); }).then(function(){
+      termInput.disabled = false; termSend.disabled = false; termInput.focus();
+    });
+  });
+
+  // Up/Down cycles through earlier commands this tab has run, like a real terminal's history.
+  if (termInput) termInput.addEventListener('keydown', function(e){
+    if (e.key === 'ArrowUp'){
+      if (termHistIdx > 0){ termHistIdx--; termInput.value = TERM_HISTORY[termHistIdx] || ''; }
+      e.preventDefault();
+    } else if (e.key === 'ArrowDown'){
+      if (termHistIdx < TERM_HISTORY.length){ termHistIdx++; termInput.value = TERM_HISTORY[termHistIdx] || ''; }
+      e.preventDefault();
+    }
+  });
+
+  if (termClear) termClear.addEventListener('click', function(){ termLog.innerHTML = ''; });
+
+  // ---- v24.19: drag-resize the chat panel's width (the handle sits on its left border) ----------
+  (function(){
+    var handle = document.getElementById('ide-chat-resize');
+    var chatPane = document.getElementById('ide-chat-pane');
+    if (!handle || !chatPane) return;
+    var saved = parseInt(localStorage.getItem('ide_chat_width') || '', 10);
+    if (saved >= 240 && saved <= 640){ chatPane.style.width = saved + 'px'; chatPane.style.flexBasis = saved + 'px'; }
+    var dragging = false, startX = 0, startW = 0;
+    handle.addEventListener('mousedown', function(e){
+      dragging = true; startX = e.clientX; startW = chatPane.getBoundingClientRect().width;
+      handle.classList.add('dragging'); document.body.style.userSelect = 'none'; e.preventDefault();
+    });
+    window.addEventListener('mousemove', function(e){
+      if (!dragging) return;
+      var w = Math.max(240, Math.min(640, startW - (e.clientX - startX)));
+      chatPane.style.width = w + 'px'; chatPane.style.flexBasis = w + 'px';
+    });
+    window.addEventListener('mouseup', function(){
+      if (!dragging) return;
+      dragging = false; handle.classList.remove('dragging'); document.body.style.userSelect = '';
+      try { localStorage.setItem('ide_chat_width', String(Math.round(chatPane.getBoundingClientRect().width))); } catch (e) { /* browser storage can throw (private mode etc) - resizing still works, just isn't remembered */ }
+    });
+  })();
+
+  // ---- Chat: "jaise Claude Code" - type what you want, the AI reads/searches/edits the project itself, no
+  // Accept click. Applied immediately; the whole test suite runs right after, and a FAILING run auto-reverts
+  // everything this one turn touched (see services/coder.py's chat_turn()) - the only path in this project that
+  // writes a file without a human clicking Accept first, and it exists only because of that auto-revert net.
+  // v24.17: "Tum" (user) aur "AI" bubbles ab alag taraf, alag colour, apna avatar, apna label rakhte hain - pehle
+  // dono ka background colour itna milta-julta tha ki farak dikhta hi nahi tha.
+  var chatLog = document.getElementById('ide-chat-log');
+  var chatForm = document.getElementById('ide-chat-form');
+  var chatInput = document.getElementById('ide-chat-input');
+  var chatSend = document.getElementById('ide-chat-send');
+  var chatClear = document.getElementById('ide-chat-clear');
+  var CHAT_HISTORY = [];
+
+  function fmtTime(){
+    var d = new Date(), hh = String(d.getHours()).padStart(2, '0'), mm = String(d.getMinutes()).padStart(2, '0');
+    return hh + ':' + mm;
+  }
+
+  // Escapes first (so nothing user- or AI-written can inject real HTML), THEN lets backtick-code and **bold**
+  // read a little nicer than a wall of plain text - this never operates on anything but already-escaped text.
+  function renderText(text){
+    return escapeHtml(text).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  }
+
+  function removeEmptyPlaceholder(){
+    var ph = document.getElementById('ide-chat-empty-ph');
+    if (ph) ph.remove();
+  }
+
+  function addChatBubble(role, text){
+    removeEmptyPlaceholder();
+    var row = document.createElement('div'); row.className = 'ide-chat-row ' + role;
+    var avatar = document.createElement('div'); avatar.className = 'ide-chat-avatar'; avatar.setAttribute('aria-hidden', 'true');
+    avatar.textContent = role === 'user' ? 'V' : 'AI';
+    var msg = document.createElement('div'); msg.className = 'ide-chat-msg';
+    var who = document.createElement('div'); who.className = 'who';
+    var whoName = document.createElement('span'); whoName.textContent = role === 'user' ? 'Tum' : 'AI';
+    var when = document.createElement('span'); when.className = 'when'; when.textContent = fmtTime();
+    who.appendChild(whoName); who.appendChild(when);
+    var body = document.createElement('div'); body.className = 'body';
+    body.innerHTML = renderText(text);
+    msg.appendChild(who); msg.appendChild(body);
+    row.appendChild(avatar); row.appendChild(msg);
+    chatLog.appendChild(row);
+    chatLog.scrollTop = chatLog.scrollHeight;
+    return {row: row, body: body};
+  }
+
+  function addTypingBubble(){
+    var b = addChatBubble('ai', '');
+    b.body.innerHTML = '<span class="ide-chat-typing"><span class="dots"><span></span><span></span><span></span></span>project padh raha hai...</span>';
+    return b;
+  }
+
+  function settleBubble(bubble, text, isError){
+    bubble.body.innerHTML = renderText(text);
+    bubble.row.classList.toggle('err', !!isError);
+  }
+
+  function addChangesCard(changes, testSummary){
+    if (!changes || !changes.length) return;
+    var card = document.createElement('div'); card.className = 'ide-chat-changes';
+    var ul = document.createElement('ul');
+    changes.forEach(function(c){
+      var li = document.createElement('li');
+      var color = c.status === 'applied' ? '#6FCF97' : (c.status === 'reverted' ? '#F2C94C' : '#EB5757');
+      var tag = c.status === 'applied' ? '✓ Likh diya' : (c.status === 'reverted' ? '↴ Wapas kar diya (test fail)' : '✗ ' + (c.result || 'Fail hua'));
+      li.innerHTML = '<code></code> - <span style="color:' + color + '"></span><div class="help"></div>';
+      li.querySelector('code').textContent = c.file;
+      li.querySelector('span').textContent = tag;
+      li.querySelector('div').textContent = c.why || '';
+      ul.appendChild(li);
+    });
+    card.appendChild(ul);
+    if (testSummary){ var p = document.createElement('p'); p.className = 'help mt-1'; p.textContent = 'Test: ' + testSummary; card.appendChild(p); }
+    chatLog.appendChild(card);
+    chatLog.scrollTop = chatLog.scrollHeight;
+  }
+
+  // v24.19: Vishal's own ask - "prompt wale section ko bada ya chota kar sakein" - the textarea now uses the
+  // browser's OWN native resize handle (CSS `resize:vertical` below), which is simpler and more "full customizable"
+  // than an auto-grow-only box: the user can make it as big or small as they want, any time, not just while typing.
+  // ResizeObserver remembers whatever size they drag it to, so it's still that size next time this page loads.
+  if (chatInput && window.ResizeObserver){
+    var savedChatH = parseInt(localStorage.getItem('ide_chat_input_h') || '', 10);
+    if (savedChatH > 20 && savedChatH < 2000) chatInput.style.height = savedChatH + 'px';
+    new ResizeObserver(function(entries){
+      try { localStorage.setItem('ide_chat_input_h', String(Math.round(entries[0].contentRect.height))); } catch (e) { /* private mode etc - resizing still works, just isn't remembered */ }
+    }).observe(chatInput);
+  }
+
+  // Enter sends (like a normal chat app); Shift+Enter still makes a new line.
+  if (chatInput) chatInput.addEventListener('keydown', function(e){
+    if (e.key === 'Enter' && !e.shiftKey){
+      e.preventDefault();
+      if (chatForm.requestSubmit) chatForm.requestSubmit(); else chatForm.dispatchEvent(new Event('submit', {cancelable: true}));
+    }
+  });
+
+  if (chatClear) chatClear.addEventListener('click', function(){
+    if (!chatLog.children.length) return;
+    if (!confirm('Chat clear karni hai? (Sirf is screen se - file-changes ka record "AI Review" tab mein bana rahega.)')) return;
+    chatLog.innerHTML = '';
+    CHAT_HISTORY = [];
+    var ph = document.createElement('div'); ph.className = 'ide-chat-empty'; ph.id = 'ide-chat-empty-ph';
+    ph.innerHTML = 'Abhi koi history nahi hai.<br>Neeche likho: jaise "is page mein ek naya field jodo" ya "ye bug fix karo".';
+    chatLog.appendChild(ph);
+  });
+
+  if (chatForm) chatForm.addEventListener('submit', function(e){
+    e.preventDefault();
+    var text = chatInput.value.trim();
+    if (!text) return;
+    addChatBubble('user', text);
+    CHAT_HISTORY.push({role: 'user', text: text});
+    chatInput.value = '';
+    chatInput.disabled = true; chatSend.disabled = true;
+    var thinking = addTypingBubble();
+    post('/coder/chat', {message: text, history: CHAT_HISTORY.slice(-8), open_file: currentPath}).then(function(res){
+      settleBubble(thinking, res.ok ? (res.reply || '(koi text jawab nahi - seedha file badal di hai, neeche dekho.)') : ('Error: ' + (res.error || 'kuch gadbad hui.')), !res.ok);
+      if (res.ok){
+        CHAT_HISTORY.push({role: 'ai', text: res.reply || ''});
+        addChangesCard(res.changes, res.test_summary);
+        if (res.changes && currentPath && res.changes.some(function(c){ return c.file === currentPath; })) openFile(currentPath);
+      }
+    }).catch(function(){ settleBubble(thinking, 'Network/server error - dobara try karo.', true); }).then(function(){
+      chatInput.disabled = false; chatSend.disabled = false; chatInput.focus();
+    });
+  });
+})();
+</script>
+{% else %}
+
+<section class="panel mb-5" aria-labelledby="mdl-h"><div class="panel-h"><h2 id="mdl-h" class="display text-lg font-bold">1. Model aur Skill (nazariya) chuno</h2></div>
+  <div class="panel-b grid gap-3">
+  {% if models %}
+  <form method="post" action="/coder/model" class="flex flex-wrap items-end gap-3">{{ csrf() }}
+    <div><label class="f" for="cm">Konsa model review karega</label>
+      <select class="in" id="cm" name="model">{% for m in models %}<option value="{{ m }}" {{ 'selected' if m == chosen }}>{{ m }}</option>{% endfor %}</select></div>
+    <button class="btn btn-accent btn-sm">Model set karo</button>
+  </form>
+  <form method="post" action="/coder/skill" class="flex flex-wrap items-end gap-3">{{ csrf() }}
+    <div><label class="f" for="sk">Is baar kis nazariye (skill) se dekhna hai</label>
+      <select class="in" id="sk" name="skill">{% for key, sk in skills.items() %}<option value="{{ key }}" {{ 'selected' if key == chosen_skill }}>{{ sk.label }}</option>{% endfor %}</select></div>
+    <button class="btn btn-ghost btn-sm">Skill set karo</button>
+  </form>
+  <p class="help">Alag-alag Skills = alag nazariye se dekhne wale "agents" (jaise Security wala sirf security dekhta hai, Performance wala sirf speed) - sab ek hi code ko alag-alag tarah se jaanchte hain. "Team Review" button neeche agar ek saath Bug+Security+Performance, teeno chalata hai.</p>
+  {% else %}
+  <p class="muted text-sm">Pehle AI Assistant page par kam se kam ek model add karo.</p>
+  {% endif %}
+  </div></section>
+
+<section class="panel mb-5" aria-labelledby="ag-h"><div class="panel-h"><h2 id="ag-h" class="display text-lg font-bold">2. Agents (index by index)</h2>
+  <div class="flex flex-wrap gap-2">
+  <form method="post" action="/coder/analyze-all">{{ csrf() }}<input type="hidden" name="model" value="{{ chosen }}"><input type="hidden" name="skill" value="{{ chosen_skill }}"><button class="btn btn-ghost btn-sm" {{ 'disabled' if not chosen }}>Sab agents analyze karo (fast)</button></form>
+  <form method="post" action="/coder/recommend-all">{{ csrf() }}<input type="hidden" name="model" value="{{ chosen }}"><button class="btn btn-accent btn-sm" {{ 'disabled' if not chosen }} title="Poore project ka gap-analysis: har agent se puchega isme kya kami hai, kaise poora ho">AI Recommends (poora project dekho)</button></form>
+  </div></div>
+  <div class="panel-b grid gap-2">
+    {% for n, key, a in agents_list %}
+    <div class="flex flex-wrap items-center justify-between gap-2" style="padding:.5rem 0;border-bottom:1px solid #2A2E38">
+      <div style="min-width:0"><b>{{ n }}. {{ a.name }}</b>
+        <span class="muted text-sm block">{{ a.does }}</span>
+        {% if suggestions.get(key) %}<span class="chip chip-ok text-xs mt-1 inline-block">{{ suggestions[key]|selectattr('status','equalto','pending')|list|length }} faisla baaki</span>{% endif %}
+      </div>
+      <div class="flex gap-2">
+        <form method="post" action="/coder/team-review/{{ key }}"><input type="hidden" name="model" value="{{ chosen }}">{{ csrf() }}<button class="btn btn-ghost btn-sm" {{ 'disabled' if not chosen }} title="Bug + Security + Performance, teeno ek saath">Team Review</button></form>
+        <form method="post" action="/coder/analyze/{{ key }}"><input type="hidden" name="model" value="{{ chosen }}"><input type="hidden" name="skill" value="{{ chosen_skill }}">{{ csrf() }}<button class="btn btn-ghost btn-sm" {{ 'disabled' if not chosen }}>Analyze karo ({{ skills[chosen_skill].label if skills.get(chosen_skill) else 'Bug' }})</button></form>
+      </div>
+    </div>
+    {% endfor %}
+  </div></section>
+
+<section class="panel mb-5" aria-labelledby="ct-h"><div class="panel-h"><h2 id="ct-h" class="display text-lg font-bold">2b. Apna kaam bolo (custom task)</h2></div>
+  <div class="panel-b">
+    <p class="help mb-2">Koi khaas kaam/feature/fix bolna hai jo upar ki Skills mein nahi hai? Apne shabdon mein likho - wahi tools (poora project padhna, dhoondna, fix likhna) is kaam ke liye bhi use honge, aur neeche wahi Accept/Reject safety bhi chalti hai.</p>
+    <form method="post" action="/coder/custom-task" class="grid gap-2">{{ csrf() }}
+      <input type="hidden" name="model" value="{{ chosen }}">
+      <label class="sr-only" for="ct-task">Apna kaam/task</label>
+      <textarea class="in" id="ct-task" name="task" rows="3" placeholder="jaise: Support ticket ke reply mein customer ka naam bhi jodo" required></textarea>
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="sr-only" for="ct-agent">Konsa agent</label>
+        <select class="in" id="ct-agent" name="agent" style="max-width:22rem">
+          <option value="">Sabhi agents (ek-ek karke sabse puchega)</option>
+          {% for n, key, a in agents_list %}<option value="{{ key }}">{{ n }}. {{ a.name }}</option>{% endfor %}
+        </select>
+        <button class="btn btn-accent btn-sm" {{ 'disabled' if not chosen }}>Yeh kaam karwao</button>
+      </div>
+    </form>
+  </div></section>
+
+<section class="panel mb-5" aria-labelledby="sg-h"><div class="panel-h"><h2 id="sg-h" class="display text-lg font-bold">3. Sujhaav (suggestions)</h2>
+  <form method="post" action="/coder/accept-all">{{ csrf() }}<button class="btn btn-accent btn-sm">Sab pending Accept karo</button></form></div>
+  <div class="panel-b grid gap-4">
+  {% set any = false %}
+  {% for n, key, a in agents_list %}
+    {% if suggestions.get(key) %}
+    {% set any = true %}
+    <div><h3 class="font-bold mb-2">{{ a.name }}</h3>
+      <form method="post" action="/coder/accept-all" class="mb-2"><input type="hidden" name="agent" value="{{ key }}">{{ csrf() }}<button class="btn btn-ghost btn-sm">Sirf is agent ke pending Accept karo</button></form>
+      {% for s in suggestions[key] %}
+      <div class="mb-3" style="padding:.6rem .8rem;border:1px solid #2A2E38;border-radius:8px">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-sm">{% if s.file %}<code>{{ s.file }}</code>{% else %}<i class="muted">(sirf jaankari, file nahi)</i>{% endif %}
+            {% if s.skill == 'custom' %}<span class="chip chip-off text-xs">Apna Kaam (Custom)</span>{% elif skills.get(s.skill) %}<span class="chip chip-off text-xs">{{ skills[s.skill].label }}</span>{% endif %}</span>
+          <span class="chip {{ 'chip-ok' if s.status=='applied' else ('chip-off' if s.status in ('rejected','note') else ('chip-warn' if s.status=='reverted' else ('chip-bad' if s.status=='failed' else ''))) }} text-xs">{{ status_label.get(s.status, s.status) }}</span>
+        </div>
+        <p class="text-sm mt-1" style="white-space:pre-wrap">{{ s.why }}</p>
+        {% if s.status != 'note' %}
+        {% if not s.match_ok and s.status == 'pending' %}<p class="help" style="color:var(--bad)">Chetavani: ye code ab file mein exactly match nahi karta (file badal chuki hogi). Accept karoge to apply fail hoga.</p>{% endif %}
+        <details class="mt-1"><summary class="text-sm" style="cursor:pointer">Purana/naya code dekho</summary>
+          <div class="grid md:grid-cols-2 gap-2 mt-1">
+            <pre class="text-xs" style="white-space:pre-wrap;background:#1A1D24;padding:.5rem;border-radius:6px;overflow:auto;max-height:18rem">{{ s.find_text }}</pre>
+            <pre class="text-xs" style="white-space:pre-wrap;background:#16241A;padding:.5rem;border-radius:6px;overflow:auto;max-height:18rem">{{ s.replace_text }}</pre>
+          </div></details>
+        {% endif %}
+        {% if s.steps %}<details class="mt-1"><summary class="text-sm" style="cursor:pointer">AI ne kaise dekha (tool trail)</summary>
+          <pre class="text-xs muted mt-1" style="white-space:pre-wrap;max-height:12rem;overflow:auto">{{ s.steps }}</pre></details>{% endif %}
+        {% if s.status == 'pending' %}
+        <div class="flex gap-2 mt-2">
+          <form method="post" action="/coder/accept/{{ s.id }}">{{ csrf() }}<button class="btn btn-accent btn-sm">Accept</button></form>
+          <form method="post" action="/coder/reject/{{ s.id }}">{{ csrf() }}<button class="btn btn-ghost btn-sm">Reject</button></form>
+        </div>
+        {% elif s.status != 'note' %}
+        <p class="help mt-1">{{ s.result }}{% if s.test_summary %} | Test: {{ s.test_summary }}{% endif %}</p>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  {% endfor %}
+  {% if not any %}<p class="muted text-sm">Abhi koi sujhaav nahi. Upar kisi agent par "Analyze karo" dabao.</p>{% endif %}
+  </div></section>
+
+<section class="panel" aria-labelledby="pl-h"><div class="panel-h"><h2 id="pl-h" class="display text-lg font-bold">4. Live par bhejo (GitHub + Render)</h2></div>
+  <div class="panel-b">
+    <p class="text-sm mb-2">Pichla test run: <b>{{ {'true':'PASS','false':'FAIL'}.get(last_test_ok, 'chalaya nahi') }}</b>{% if last_test_at %} ({{ last_test_at }}){% endif %}</p>
+    {% if last_test_ok == 'false' %}
+    <p class="text-sm mb-2" style="color:var(--bad)">Pichla test FAIL hua tha. Phir bhi live par bhejna chahte ho to neeche confirm tick karo - tumhari asli website break ho sakti hai.</p>
+    <form method="post" action="/coder/push-live" class="flex items-center gap-2">{{ csrf() }}
+      <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="confirm" value="1"> Haan, test fail hone par bhi live par bhejo</label>
+      <button class="btn btn-accent btn-sm">Live par bhejo</button></form>
+    {% else %}
+    <form method="post" action="/coder/push-live">{{ csrf() }}<button class="btn btn-accent btn-sm">Live par bhejo (GitHub + Render)</button></form>
+    {% endif %}
+  </div></section>
+{% endif %}
+{% endblock %}

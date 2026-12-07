@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Quick Links - AIO Autonomous Business Framework{% endblock %}
+{% block content %}
+<div class="mb-5"><h1 class="display text-3xl font-extrabold">Quick Links: sab kuch ek jagah</h1>
+  <p class="muted mt-1 max-w-[72ch]">Har cheez ka seedha button - niche tumhara apna deployed setup hai (jahan tak bana hai, wahi khulta hai), aur uske neeche har platform ki apni free-API-key/signup page hai, Hinglish mein kaam samjha kar. Ye page khud kuch save nahi karta, sirf doosri jagah le jaata hai.</p></div>
+
+<section class="panel mb-6 max-w-[980px]" aria-labelledby="l-live">
+  <div class="panel-h"><h2 id="l-live" class="display text-lg font-bold">Tumhara apna setup</h2></div>
+  <ul class="divide-y divide-dashed divide-[#D8DCD5]">
+    {% for l in live_setup %}
+    <li class="px-4 py-3 flex flex-wrap items-center gap-3">
+      <div class="flex-1 min-w-[12rem]"><b>{{ l.name }}</b><div class="text-xs muted">{{ l.desc }}</div></div>
+      <span class="chip {{ 'chip-connected' if l.is_live else 'chip-dry' }}">{{ 'Tumhara' if l.is_live else 'Dashboard' }}</span>
+      <a class="btn btn-accent btn-sm" href="{{ l.url }}" target="_blank" rel="noopener">Kholo</a>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+<div class="mb-5"><h2 class="display text-2xl font-extrabold">Free API key kahan se milegi</h2>
+  <p class="muted mt-1 max-w-[72ch]">Har platform ka official signup ya key-generate karne wala page, research karke (Nov 2026) verify kiya gaya. AI model waalon ke liye Base URL bhi diya hai, jo AI Assistant page par paste karna hai.</p></div>
+
+{% for group, rows in reference %}
+<section class="panel mb-6 max-w-[980px]"><div class="panel-h"><h2 class="display text-lg font-bold">{{ group }}</h2></div>
+  <ul class="divide-y divide-dashed divide-[#D8DCD5]">
+  {% for r in rows %}
+    <li class="px-4 py-3 flex flex-wrap items-center gap-3">
+      <div class="flex-1 min-w-[14rem]"><b>{{ r.name }}</b><div class="text-xs muted">{{ r.desc }}</div>{% if r.extra %}<div class="text-xs mt-1"><code class="num">{{ r.extra }}</code></div>{% endif %}</div>
+      {% if r.url.startswith('/') %}<a class="btn btn-sm btn-ghost" href="{{ r.url }}">Dekho</a>
+      {% else %}<a class="btn btn-sm btn-accent" href="{{ r.url }}" target="_blank" rel="noopener">Kholo</a>{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% endblock %}

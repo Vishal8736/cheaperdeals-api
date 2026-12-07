@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "partials/_macros.html" import csrf with context %}
+{% block title %}MCP server - AIO Autonomous Business Framework{% endblock %}
+{% block content %}
+<div class="mb-5"><h1 class="display text-3xl font-extrabold">MCP server (Claude Code control)</h1>
+  <p class="muted mt-1 max-w-[72ch]">Ye ek advance, optional feature hai: "Start" dabao to ek ready command milti hai (URL aur token usi mein bhare hue). Use terminal mein paste karo (ya file double-click karo) to Claude Code (ya koi bhi MCP client) mein daalo to wo is project ka dashboard, orders, approvals, profit/loss aur connections dekh sakta hai, aur kuch chuni hui cheezein khud kar sakta hai - order approve/reject, engine start/pause/resume, ek business on/off, kuch safe settings badalna, koi job turant chalana, live/rehearsal switch karna.</p>
+  <p class="help max-w-[72ch]" style="display:block"><b>Jaan-boojh kar seemit:</b> ye tool koi bhi asli secret (CJ key, SMTP password, AI key, VPS password waghera) kabhi wapas nahi deta, koi shell/SQL command nahi chalata, aur GitHub par code push ya Render/Vercel/VPS par deploy kabhi nahi karta - wo sab AI Coder Agents page ke apne confirm-click ke peeche hi rehta hai. Agar token kahi leak ho jaye to isse zyada se zyada upar wali cheezein ho sakti hain, poora server hijack nahi.</p>
+  <p class="help max-w-[72ch]" style="display:block">Sach: ye yahan ek simulated MCP handshake se test hua hai (asli protocol calls bilkul sahi jawab dete hain), par ek real Claude Code session se jod kar abhi tak live-test nahi hua - yahan na koi real public deployment hai na real Claude Code CLI. Pehle kisi throwaway/test setup par try karo.</p></div>
+
+<section class="panel mb-6 max-w-[860px]"><div class="panel-h"><h2 class="display text-lg font-bold">MCP server</h2>
+  <span class="chip {{ 'chip-ok' if on else 'chip-off' }}">{{ 'chalu hai' if on else 'band hai' }}</span></div>
+  <div class="panel-b grid gap-3">
+    {% if not reachable %}<div class="help" style="display:block">Dhyan: is backend ka public address abhi <code class="num">{{ mcp_url }}</code> hai, jo bahar se (Claude Code se) nahi khulega - pehle <a class="underline" href="/keys">Keys</a> ya <a class="underline" href="/vpshost">VPS host</a> page se is backend ko deploy karo, phir is page par wapas aao.</div>{% endif %}
+
+    {% if new_token %}
+    <div class="panel-b" style="border:2px solid #6A4CFF;border-radius:.5rem;padding:.75rem">
+      <b>Token - sirf ABHI dikhega, dobara kabhi nahi:</b>
+      <div class="num" style="word-break:break-all;background:#F2F2EF;padding:.5rem;border-radius:.375rem;margin-top:.25rem">{{ new_token }}</div>
+      <p class="help" style="display:block">Ise kahi surakshit jagah save kar lo (password manager mein). Niche diye CLI example mein apne is token se badlo.</p>
+    </div>{% endif %}
+
+    {% if new_token %}
+    <div class="panel-b" style="border:2px solid #1F9D55;border-radius:.5rem;padding:.75rem">
+      <b>Sabse aasan tarika (3 step):</b>
+      <ol class="text-sm" style="list-style:decimal;padding-left:1.25rem;margin-top:.25rem">
+        <li>Neeche wali command <b>Copy</b> karo (isme token pehle se bhara hua hai).</li>
+        <li>Windows par <b>PowerShell</b> ya <b>CMD</b> kholo, paste karo, Enter dabao. Koi header/quote ka jhanjhat nahi.</li>
+        <li>Claude Code kholo aur likho: <code>dashboard dikhao</code>. Bas.</li>
+      </ol>
+      <pre id="mcp-cmd" class="num text-sm" style="white-space:pre-wrap;word-break:break-all;background:#F2F2EF;padding:.5rem;border-radius:.375rem;margin-top:.5rem">{{ connect_cmd }}</pre>
+      <div class="flex flex-wrap gap-2" style="margin-top:.5rem">
+        <button type="button" class="btn btn-accent btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('mcp-cmd').innerText).then(()=>{this.textContent='Copy ho gaya'})">Command copy karo</button>
+        <a class="btn btn-ghost btn-sm" download="aio-claude-code-connect.bat" href="data:text/plain;charset=utf-8,{{ connect_bat | urlencode }}">Windows file download (double-click se connect)</a>
+      </div>
+      <p class="help" style="display:block">Download wali file ko double-click karo: wo purani entry hata ke nayi jod deti hai aur khud check bhi dikhati hai. Ye link/command/file mein token hai - kisi ko mat bhejna; ye bhi sirf ABHI dikhte hain.</p>
+    </div>
+    {% endif %}
+
+    <div class="grid gap-1 text-sm">
+      <div><b>Public MCP URL:</b> <code class="num">{{ mcp_url }}</code></div>
+      <div><b>Token:</b> {{ 'save hai (encrypted, yahan dobara nahi dikhega)' if has_token else 'abhi bana nahi' }}</div>
+    </div>
+
+    <div class="flex flex-wrap gap-2">
+      {% if not on %}<form method="post" action="/mcp/start">{{ csrf() }}<button class="btn btn-accent btn-sm">Start MCP server</button></form>
+      {% else %}
+      <form method="post" action="/mcp/stop">{{ csrf() }}<button class="btn btn-ghost btn-sm">Stop karo</button></form>
+      <form method="post" action="/mcp/regenerate" onsubmit="return confirm('Naya token banega, purana turant band ho jayega. Theek hai?')">{{ csrf() }}<button class="btn btn-ghost btn-sm">Naya token (regenerate)</button></form>
+      {% endif %}
+    </div>
+
+    {% if on %}
+    <div class="border-t pt-3" style="border-color:#D8DCD5">
+      <b>Claude Code mein jodo</b>
+      <pre class="num text-sm" style="white-space:pre-wrap;background:#F2F2EF;padding:.5rem;border-radius:.375rem">claude mcp add --scope user --transport http aio-business "{{ mcp_url }}?key=YOUR_TOKEN"</pre>
+      <p class="help" style="display:block"><code>YOUR_TOKEN</code> ki jagah apna token daalo. Token yahan dobara nahi dikhta - ready-made command chahiye to "Naya token (regenerate)" dabao, wo command token ke saath bhari hui milegi. (Purana tarika - <code>--header "Authorization: Bearer ..."</code> - bhi chalta hai.)</p>
+    </div>
+    <div class="border-t pt-3" style="border-color:#D8DCD5">
+      <b>Kya kar sakta hai (tools)</b>
+      <ul class="text-sm grid gap-0.5 mt-1" style="list-style:disc;padding-left:1.25rem">
+        <li><b>Dekhna:</b> dashboard, orders list/detail, approvals, profit/loss, settings (safe wale), connections, business switchboard, job list</li>
+        <li><b>Karna:</b> order approve/reject, engine pause/resume/start, ek business on/off, ek safe setting badalna, koi job turant chalana, live/rehearsal switch</li>
+        <li class="muted">Nahi kar sakta (jaan-boojh kar): koi secret/key/password wapas dena, shell/SQL chalana, GitHub par code push ya kahi bhi deploy karna</li>
+      </ul>
+    </div>
+    {% endif %}
+  </div></section>
+{% endblock %}

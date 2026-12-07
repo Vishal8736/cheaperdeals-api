@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% from "partials/_macros.html" import csrf with context %}
+{% block title %}Ebook business - AIO Autonomous Business Framework{% endblock %}
+{% block content %}
+<div class="mb-5">
+  <h1 class="display text-3xl font-extrabold">Ebook business</h1>
+  <p class="muted mt-1 max-w-[72ch]">Ebook banao (AI se likhwa kar, printable planner, ya apna text/PDF), PDF + cover khud bante hain, apni website par bikte hain, aur paisa confirm hote hi customer ko download link milta hai.</p>
+  <div class="help mt-2" style="display:block">Sach: AI ka likha <b>pehla draft</b> hota hai, isliye naya ebook <b>draft</b> mein rukta hai: padh kar "List karo" dabao (ya neeche auto-list chalu karo). AI model nahi jura to sirf printable planner/tracker ban sakte hain (wo layout hain, kahani nahi). Payment: UPI/manual mein tum bank dekh kar "Mark paid" dabate ho; Razorpay mein khud confirm hota hai. Ye sab asli account par abhi chala nahi, fake network se test hua hai.</div>
+</div>
+{% if not on %}<div class="help mb-5" style="display:block">Ebook business abhi <b>OFF</b> hai. <a class="underline" href="/business">Business switchboard</a> se chalu karo: tab tak website par ebooks nahi dikhte.</div>{% endif %}
+<div class="grid sm:grid-cols-4 gap-3 mb-5">
+  <div class="panel panel-b"><div class="muted text-sm">Ebooks</div><div class="display text-2xl font-extrabold">{{ books|length }}</div></div>
+  <div class="panel panel-b"><div class="muted text-sm">Website par live</div><div class="display text-2xl font-extrabold">{{ books|selectattr('status', 'equalto', 'listed')|list|length }}</div></div>
+  <div class="panel panel-b"><div class="muted text-sm">Payment ka intezar</div><div class="display text-2xl font-extrabold">{{ pending }}</div></div>
+  <div class="panel panel-b"><div class="muted text-sm">Kamai (30 din)</div><div class="display text-2xl font-extrabold">{{ '%.2f'|format(revenue) }} USD</div></div>
+</div>
+<div class="help mb-5" style="display:block">Ebook ki website: {% if site %}<code>{{ site }}/ebooks.html</code> (ya zip ka <code>storefront-sites/ebook</code> folder alag Vercel project par){% else %}abhi shop ka link nahi mila. Start ke baad ya Business page par ebook site ka link daalo.{% endif %}</div>
+
+<div class="grid lg:grid-cols-3 gap-4 mb-5">
+  <form method="post" action="/ebook/make" class="panel panel-b grid gap-2">{{ csrf() }}
+    <b>AI se ebook</b>{% if not ai_ready %}<span class="chip chip-warn">AI model nahi jura</span>{% endif %}
+    <label class="f" for="n1">Niche</label><input class="in" id="n1" name="niche" list="tl" value="{{ cfg.niches[0] }}"><datalist id="tl">{% for x in topics %}<option value="{{ x }}">{% endfor %}</datalist>
+    <label class="f" for="t1">Topic (khali = agent chunega)</label><input class="in" id="t1" name="topic" maxlength="140" placeholder="Weeknight Dinners in 30 Minutes">
+    <div><button class="btn btn-accent btn-sm" name="kind" value="ai">AI se likhwao</button></div></form>
+  <form method="post" action="/ebook/make" class="panel panel-b grid gap-2">{{ csrf() }}
+    <b>Printable planner (bina AI)</b>
+    <label class="f" for="n2">Niche / naam</label><input class="in" id="n2" name="niche" value="{{ cfg.niches[0] }}">
+    <label class="f" for="pl">Kaun sa</label><select class="in" id="pl" name="planner">{% for k, v in planners.items() %}<option value="{{ k }}">{{ v[0].format(n='...') }}</option>{% endfor %}</select>
+    <div><button class="btn btn-ghost btn-sm" name="kind" value="planner">Planner banao</button></div></form>
+  <form method="post" action="/ebook/text" class="panel panel-b grid gap-2">{{ csrf() }}
+    <b>Apna text</b>
+    <input class="in" name="title" placeholder="Title" required maxlength="120"><input class="in" name="subtitle" placeholder="Subtitle (optional)" maxlength="200">
+    <textarea class="in" name="text" rows="4" placeholder="# Chapter 1&#10;Likho...&#10;&#10;# Chapter 2&#10;..." required></textarea>
+    <div><button class="btn btn-ghost btn-sm">PDF banao</button></div></form>
+</div>
+<form method="post" action="/ebook/upload" enctype="multipart/form-data" class="panel panel-b grid sm:grid-cols-[1fr_1fr_auto_auto] gap-2 mb-5 items-end">{{ csrf() }}
+  <div><label class="f" for="ut">Apni PDF ka title</label><input class="in" id="ut" name="title" required maxlength="120"></div>
+  <div><label class="f" for="uf">PDF file (15 MB tak)</label><input class="in" id="uf" type="file" name="file" accept="application/pdf" required></div>
+  <div><label class="f" for="up">Price USD</label><input class="in num" id="up" name="price" placeholder="9.00" style="width:6rem"></div>
+  <button class="btn btn-ghost btn-sm">PDF jodo</button></form>
+
+<form method="post" action="/ebook/settings" class="panel panel-b grid gap-3 mb-5">{{ csrf() }}
+  <b>Ebook agent (khud ebook banata hai)</b>
+  <div class="grid sm:grid-cols-[2fr_1fr_1fr_1fr_auto] gap-3 items-end">
+    <div><label class="f" for="es">Niches (comma se alag)</label><input class="in" id="es" name="niches" value="{{ cfg.niches|join(', ') }}"></div>
+    <div><label class="f" for="ed">Roz zyada se zyada</label><input class="in num" id="ed" name="daily" value="{{ cfg.daily }}"></div>
+    <div><label class="f" for="ep">Ebook price USD</label><input class="in num" id="ep" name="price" value="{{ cfg.price }}"></div>
+    <div><label class="f" for="epp">Planner price USD</label><input class="in num" id="epp" name="price_planner" value="{{ cfg.price_planner }}"></div>
+    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="autolist" value="1" {{ 'checked' if cfg.autolist }}> Bina dekhe list karo</label>
+  </div>
+  <div><button class="btn btn-accent btn-sm">Save karo</button></div>
+</form>
+
+<div class="panel mb-5"><div class="panel-h"><h2 class="display text-lg font-bold">Ebooks</h2></div>
+  {% if books %}<div class="panel-b grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+  {% for b in books %}<div class="border rounded p-3 grid gap-2" style="border-color:#D8DCD5">
+    <div class="flex gap-3"><img src="/ebook/cover/{{ b.id }}.png" alt="{{ b.title }}" loading="lazy" style="height:150px;width:auto" class="rounded">
+      <div class="text-sm grid gap-1 content-start"><b>{{ b.title }}</b><span class="muted">{{ b.pages }} pages · {{ b.source }} · {{ b.niche }}</span>
+        <span class="chip chip-{{ 'ok' if b.status == 'listed' else 'warn' }}">{{ b.status|st }}</span><span class="muted">{{ b.sales }} bikri</span></div></div>
+    <div class="flex flex-wrap gap-2 items-center">
+      <a class="btn btn-ghost btn-sm" href="/ebook/pdf/{{ b.id }}.pdf" target="_blank" rel="noopener">PDF dekho</a>
+      {% if b.status != 'listed' %}<form method="post" action="/ebook/{{ b.id }}/status">{{ csrf() }}<input type="hidden" name="status" value="listed"><button class="btn btn-accent btn-sm">List karo</button></form>
+      {% else %}<form method="post" action="/ebook/{{ b.id }}/status">{{ csrf() }}<input type="hidden" name="status" value="hidden"><button class="btn btn-ghost btn-sm">Hatao</button></form>{% endif %}
+      <form method="post" action="/ebook/{{ b.id }}/price" class="flex gap-1">{{ csrf() }}<input class="in num" style="width:5rem" name="price" value="{{ b.price_usd }}" aria-label="Price USD"><button class="btn btn-ghost btn-sm">$</button></form>
+      <form method="post" action="/ebook/{{ b.id }}/link" class="flex gap-1">{{ csrf() }}<input class="in" style="width:11rem" name="url" value="{{ b.external_url }}" placeholder="Gumroad/Payhip link" aria-label="Bahar ka buy link"><button class="btn btn-ghost btn-sm">Link</button></form>
+      <form method="post" action="/ebook/{{ b.id }}/delete" onsubmit="return confirm('Ye ebook delete karna hai?')">{{ csrf() }}<button class="btn btn-ghost btn-sm">Delete</button></form></div>
+  </div>{% endfor %}</div>{% else %}<p class="panel-b muted">Abhi koi ebook nahi. Upar se banao, ya agent khud banayega (Ebook business ON ho).</p>{% endif %}</div>
+
+<form method="post" action="/ebook/gumroad" class="panel panel-b grid gap-2 mb-5">{{ csrf() }}
+  <b>Bahar ka checkout (Gumroad / Payhip / Lemon Squeezy)</b>
+  <p class="help" style="display:block">Wahan product khud banao, phir uska link upar kisi ebook ke "Link" box mein daalo: website ka Buy button wahin bhejega (payment aur file wahi dete hain, hum paise ko haath nahi lagate). Sirf Gumroad ki bikri P&amp;L mein padhne ke liye uska access token daalo (Settings &gt; Advanced &gt; Applications mein banta hai). Ye format yaad se likha hai, live check nahi hua.</p>
+  <div class="grid sm:grid-cols-[2fr_auto_auto] gap-3 items-end"><div><label class="f" for="gt">Gumroad access token {{ '(saved)' if gum }}</label><input class="in" id="gt" type="password" name="token" autocomplete="off"></div>
+    <button class="btn btn-accent btn-sm">Save + sync</button>{% if gum %}<button class="btn btn-ghost btn-sm" name="sync" value="1">Abhi sync karo</button>{% endif %}</div>
+  {% if gum_last %}<span class="muted text-sm">Aakhri sync: {{ gum_last }} UTC</span>{% endif %}
+</form>
+
+<div class="panel"><div class="panel-h"><h2 class="display text-lg font-bold">Orders</h2></div>
+  {% if orders %}<div class="panel-b overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left muted"><th>Order</th><th>Ebook</th><th>Customer</th><th>Amount</th><th>Tarika</th><th>Status</th><th></th></tr></thead><tbody>
+  {% for o in orders %}<tr class="border-t" style="border-color:#E5E8E2"><td>{{ number(o) }}</td><td>{{ titles.get(o.ebook_id, '?') }}</td><td>{{ o.email }}</td><td>{{ o.total }} {{ o.currency }}</td>
+    <td>{{ o.pay_mode }}{% if o.pay_data and 'utr' in o.pay_data %} <span class="muted">(UTR bheja)</span>{% endif %}</td><td><span class="chip chip-{{ 'ok' if o.status == 'paid' else 'warn' }}">{{ o.status|st }}</span></td>
+    <td class="flex gap-1">{% if o.status == 'pending' %}<form method="post" action="/ebook/order/{{ o.id }}/paid">{{ csrf() }}<button class="btn btn-accent btn-sm">Mark paid</button></form>
+      <form method="post" action="/ebook/order/{{ o.id }}/cancel">{{ csrf() }}<button class="btn btn-ghost btn-sm">Cancel</button></form>
+      {% elif o.status == 'paid' %}<form method="post" action="/ebook/order/{{ o.id }}/refund" onsubmit="return confirm('Refund karna hai? Download band ho jayega.')">{{ csrf() }}<button class="btn btn-ghost btn-sm">Refund</button></form>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<p class="panel-b muted">Abhi koi order nahi.</p>{% endif %}</div>
+{% endblock %}

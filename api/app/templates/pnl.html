@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "partials/_macros.html" import csrf with context %}
+{% block title %}Money - AIO Autonomous Business Framework{% endblock %}
+{% block content %}
+<div class="mb-5">
+  <h1 class="display text-3xl font-extrabold">Money</h1>
+  <p class="muted mt-1 max-w-[72ch]">Har business ki asli kamai, cost aur profit - ek hi jagah, ek hi number. (v24.12 se pehle ye do alag pages the - Finance aur P&amp;L - jo do alag "asli profit" dikhate the aur kabhi match nahi karte the; ab ek hi hisaab hai.)</p>
+</div>
+<div class="flex gap-2 mb-5" role="tablist" aria-label="Money view">
+  <a class="btn btn-sm {{ '' if tab != 'business' else 'btn-accent' }}" role="tab" aria-selected="{{ 'true' if tab == 'business' else 'false' }}" href="/pnl">Business-wise P&amp;L</a>
+  <a class="btn btn-sm {{ '' if tab != 'orders' else 'btn-accent' }}" role="tab" aria-selected="{{ 'true' if tab == 'orders' else 'false' }}" href="/pnl?tab=orders">Shop order ledger</a>
+  <a class="btn btn-sm {{ '' if tab != 'settings' else 'btn-accent' }}" role="tab" aria-selected="{{ 'true' if tab == 'settings' else 'false' }}" href="/pnl?tab=settings">Settings</a>
+</div>
+
+{% if tab == 'orders' %}
+{% set t = ledger.total %}
+<p class="muted mb-4 max-w-[70ch]">Sirf Shop (Dropship + POD) orders - affiliate/ebook ka apna "order" nahi hota, isliye wo yahan nahi dikhte (unka profit "Business-wise P&amp;L" tab mein hai). Ye tab hamesha sab orders ka all-time total dikhata hai (months sirf display ke liye slice hote hain).</p>
+<section class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+  <div class="tile"><div><div class="v num">{{ t.revenue|money }}</div><div class="k">Revenue ({{ t.orders }} orders)</div></div></div>
+  <div class="tile ok"><div><div class="v num">{{ t.net|money }}</div><div class="k">Net profit ({{ ledger.margin }}%)</div></div></div>
+  <div class="tile {{ 'warn' if ledger.tied_up > 0 }}"><div><div class="v num">{{ ledger.tied_up|money }}</div><div class="k">Paisa supplier ke paas phansa</div></div></div>
+  <a class="tile {{ 'warn' if ledger.open_returns }}" href="/returns"><div><div class="v num">{{ ledger.open_returns }}</div><div class="k">Open returns</div></div></a>
+</section>
+{% if ledger.ship_estimated %}<p class="muted text-sm mb-4">{{ ledger.ship_estimated }} order(s) mein shipping cost andaaza hai. Order page par asli kharcha likho to profit exact ho jayega.</p>{% endif %}
+<div class="flex justify-end mb-2"><a class="btn btn-ghost btn-sm" href="/pnl/orders.csv">Download CSV</a></div>
+<section class="panel mb-6"><div class="panel-h"><h2 class="display text-lg font-bold">Mahine ke hisaab se</h2></div>
+  {% if ledger.months %}<div class="overflow-x-auto"><table class="t"><thead><tr><th>Month</th><th class="right">Orders</th><th class="right">Revenue</th><th class="right">Refunds</th><th class="right">Product cost</th><th class="right">Shipping</th><th class="right">Fees</th><th class="right">Net profit</th></tr></thead><tbody>
+  {% for k, m in ledger.months %}<tr><td>{{ k }}</td><td class="right num">{{ m.orders }}</td><td class="right num">{{ m.revenue|money }}</td><td class="right num">{{ m.refund|money }}</td><td class="right num">{{ m.cost|money }}</td><td class="right num">{{ m.ship|money }}</td><td class="right num">{{ m.fee|money }}</td><td class="right num"><b>{{ m.net|money }}</b></td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="panel-b muted">Abhi koi order nahi.</p>{% endif %}</section>
+<section class="panel"><div class="panel-h"><h2 class="display text-lg font-bold">Har order ka profit (latest 100)</h2></div>
+  {% if ledger.rows %}<div class="overflow-x-auto"><table class="t"><thead><tr><th>Order</th><th class="right">Revenue</th><th class="right">Cost</th><th class="right">Shipping</th><th class="right">Fees</th><th class="right">Refund</th><th class="right">Net</th><th></th></tr></thead><tbody>
+  {% for x in ledger.rows %}{% set o = x.order %}<tr><td><a href="/orders/{{ o.id }}">#{{ o.store_order_number or o.id }}</a><div class="text-xs muted">{{ o.status|label }}</div></td>
+    <td class="right num">{{ x.revenue|money }}</td><td class="right num">{{ x.cost|money }}</td><td class="right num">{{ x.ship|money }}{% if not o.ship_cost_actual and x.ship > 0 %}<span class="muted">*</span>{% endif %}</td><td class="right num">{{ x.fee|money }}</td>
+    <td class="right num">{{ x.refund|money }}</td><td class="right num"><b style="color:{{ 'var(--ok)' if x.net >= 0 else 'var(--bad)' }}">{{ x.net|money }}</b></td><td><a href="/orders/{{ o.id }}/invoice" target="_blank" rel="noopener">Invoice</a></td></tr>{% endfor %}</tbody></table></div>
+  <p class="px-4 pb-3 text-xs muted">* shipping andaaza hai.</p>{% else %}<p class="panel-b muted">Abhi koi order nahi.</p>{% endif %}</section>
+
+{% elif tab == 'settings' %}
+<section class="panel"><div class="panel-h"><h2 class="display text-lg font-bold">Business details (invoice aur payment fee ke liye)</h2></div>
+  <form method="post" action="/pnl/business" class="panel-b grid sm:grid-cols-2 gap-3">{{ csrf() }}
+    <div><label class="f" for="b-n">Business name</label><input class="in" id="b-n" name="business_name" value="{{ b.business_name }}"><span class="help" style="display:block">Tumhare business ka naam: invoice ke upar chhapta hai.</span></div>
+    <div><label class="f" for="b-g">GSTIN / tax number (optional)</label><input class="in" id="b-g" name="business_gstin" value="{{ b.business_gstin }}"><span class="help" style="display:block">GST ya tax number (optional). Invoice par dikhega. Tax ke rules CA se pucho.</span></div>
+    <div class="sm:col-span-2"><label class="f" for="b-a">Address</label><textarea class="in" id="b-a" name="business_address" style="min-height:4rem;font-family:inherit">{{ b.business_address }}</textarea><span class="help" style="display:block">Poora address jo invoice par dikhana hai.</span></div>
+    <div><label class="f" for="b-p">Invoice number prefix</label><input class="in" id="b-p" name="invoice_prefix" value="{{ b.invoice_prefix }}"><span class="help" style="display:block">Invoice number ke aage ka code (jaise INV-). Number = prefix + order number.</span></div>
+    <div><label class="f" for="b-f">Payment gateway fee (%)</label><input class="in" id="b-f" name="payment_fee_pct" value="{{ b.payment_fee_pct }}" inputmode="decimal"><div class="help">Stripe/PayPal/Razorpay ka % (usually 2-3%). Sirf Shop (Dropship+POD) ke revenue par lagta hai - "Business-wise P&amp;L" tab mein.</div></div>
+    <div class="sm:col-span-2"><button class="btn btn-accent btn-sm">Save</button> <span class="help">Invoice sirf ek simple bill hai. Tax ke rules (GST, LUT, export) ke liye apne CA se pucho.</span></div></form></section>
+
+{% else %}
+<div class="help mt-0 mb-4" style="display:block">Kamai sirf asli records se: affiliate network ki <b>approved/paid</b> commission (pending alag dikhti hai), paid shop orders, paid ebook orders aur Gumroad jaisi outside sales. Shop (Dropship+POD) ke liye refund, supplier refund aur payment-gateway fee bhi minus hoti hai (order ke upar, "Shop order ledger" tab se). Kharcha: supplier cost + shipping (order ke saath jama) aur jo tum neeche daalte ho (domain, ads, tools, AI). <b>Shamil nahi:</b> tax/GST aur wo ad-kharcha jo tumne nahi daala. Sab USD mein.</div>
+<div class="flex gap-2 mb-4 flex-wrap">{% for r in ranges %}<a class="btn btn-sm {{ 'btn-accent' if r == days else 'btn-ghost' }}" href="/pnl?days={{ r }}">{{ 'Sab' if r == 'all' else r ~ ' din' }}</a>{% endfor %}
+  <a class="btn btn-ghost btn-sm" href="/pnl.csv?days={{ days }}">CSV download</a></div>
+<div class="panel mb-5"><div class="panel-b overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left muted"><th>Business</th><th>Kamai</th><th>Pending</th><th>Supplier + shipping</th><th>Refund + fee</th><th>Kharcha</th><th>Profit</th></tr></thead><tbody>
+  {% for r in s.rows %}<tr class="border-t" style="border-color:#E5E8E2"><td>{{ r.label }}</td><td>{{ '%.2f'|format(r.revenue) }}</td><td class="muted">{{ '%.2f'|format(r.pending) }}</td><td>{{ '%.2f'|format(r.cogs) }}{% if r.unknown %} <span class="chip chip-warn" title="in items ka supplier cost pata nahi">{{ r.unknown }} cost unknown</span>{% endif %}</td><td class="muted">{{ '%.2f'|format(r.refund + r.fee - r.supplier_refund) }}</td><td>{{ '%.2f'|format(r.expenses) }}</td>
+    <td><b style="color:{{ '#0b6e4f' if r.profit >= 0 else '#B3261E' }}">{{ '%.2f'|format(r.profit) }}</b></td></tr>{% endfor %}
+  <tr class="border-t" style="border-color:#E5E8E2"><td>Shared kharcha (sab businesses ka)</td><td></td><td></td><td></td><td></td><td>{{ '%.2f'|format(s.shared) }}</td><td>{{ '%.2f'|format(-s.shared) }}</td></tr>
+  <tr class="border-t font-bold" style="border-color:#E5E8E2"><td>Total</td><td>{{ '%.2f'|format(s.total.revenue) }}</td><td class="muted">{{ '%.2f'|format(s.total.pending) }}</td><td>{{ '%.2f'|format(s.total.cogs) }}</td><td class="muted">{{ '%.2f'|format(s.total.refund + s.total.fee - s.total.supplier_refund) }}</td><td>{{ '%.2f'|format(s.total.expenses) }}</td><td style="color:{{ '#0b6e4f' if s.total.profit >= 0 else '#B3261E' }}">{{ '%.2f'|format(s.total.profit) }}</td></tr>
+</tbody></table></div></div>
+
+<form method="post" action="/pnl/expense" class="panel panel-b grid sm:grid-cols-[8rem_1fr_1fr_2fr_9rem_auto] gap-2 items-end mb-5">{{ csrf() }}
+  <div><label class="f" for="ea">Amount USD</label><input class="in num" id="ea" name="amount" required placeholder="12.00"></div>
+  <div><label class="f" for="eb">Kis business ka</label><select class="in" id="eb" name="biz">{% for key, label in expense_biz.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></div>
+  <div><label class="f" for="ec">Kism</label><select class="in" id="ec" name="category">{% for c in cats %}<option>{{ c }}</option>{% endfor %}</select></div>
+  <div><label class="f" for="en">Note</label><input class="in" id="en" name="note" maxlength="200" placeholder="jaise: domain 1 saal"></div>
+  <div><label class="f" for="eo">Tareekh (khali = aaj)</label><input class="in" id="eo" name="on" placeholder="2026-11-15"></div>
+  <button class="btn btn-accent btn-sm">Kharcha jodo</button></form>
+{% if expenses %}<div class="panel"><div class="panel-h"><h2 class="display text-lg font-bold">Tumhare daale kharche</h2></div><div class="panel-b overflow-x-auto"><table class="w-full text-sm"><tbody>
+  {% for e in expenses %}<tr class="border-t" style="border-color:#E5E8E2"><td>{{ e.occurred_at.date() }}</td><td>{{ expense_biz.get(e.biz, e.biz) if e.biz in expense_biz else (e.biz or 'shared') }}</td><td>{{ e.category }}</td><td>{{ e.amount_usd }}</td><td>{{ e.note }}</td>
+    <td><form method="post" action="/pnl/expense/{{ e.id }}/delete">{{ csrf() }}<button class="btn btn-ghost btn-sm">Hatao</button></form></td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
+{% endif %}
+{% endblock %}

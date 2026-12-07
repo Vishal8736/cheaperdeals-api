@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "partials/_macros.html" import csrf with context %}
+{% block title %}Browser agent - AIO Autonomous Business Framework{% endblock %}
+{% block content %}
+<div class="mb-5">
+  <h1 class="display text-3xl font-extrabold">Browser agent (Obscura)</h1>
+  <p class="muted mt-1 max-w-[72ch]">Sirf dropshipping ke liye: jin supplier sites ki API nahi hai, unke product pages ko ek asli (headless) browser padhta hai: naam, price, photo. Product <b>draft</b> banta hai, price/stock baad mein dobara dekha jaata hai. Affiliate, POD aur ebook is browser ke bina API se chalte hain.</div>
+  <div class="help mt-2" style="display:block">Sach: <b>CAPTCHA ye agent khud solve nahi karta</b> aur login/kharidari bhi nahi karta. CAPTCHA ya "verify you are human" dikhte hi task <b>ruk jaata hai</b>, tumhe Telegram + Alerts + companion se khabar milti hai, tum neeche <b>Live view</b> mein khud solve karte ho, phir "Solved, continue" dabate ho. Obscura headless hai (koi window nahi), isliye live = ye screenshot wala Live view. Ye code Obscura ke bayan se likha hai, asli Obscura par abhi chala nahi: agar uske flags alag hon to neeche badal do, ya kisi bhi CDP browser ka address do. Ye sirf is computer par chalta hai (Render par browser nahi).</div>
+</div>
+
+{% if waiting %}
+<section class="panel mb-5" style="border-color:#B3261E" aria-labelledby="lv-h"><div class="panel-h"><h2 id="lv-h" class="display text-lg font-bold">Insaan chahiye: CAPTCHA / bot-check</h2></div>
+  <div class="panel-b grid gap-3">
+    {% for t in waiting %}<p class="text-sm"><b>{{ t.url }}</b> <span class="chip chip-bad">{{ t.captcha_kind }}</span></p>{% endfor %}
+    <p class="help" style="display:block">Neeche tasveer par click karke checkbox/images chuno, text likhna ho to box mein likh kar "Bhejo" dabao. Solve ho jaye to "Solved, continue".</p>
+    <div style="overflow:auto;max-width:100%"><img id="lv" src="/browser/live.png?t=0" alt="Live browser" style="max-width:100%;height:auto;border:1px solid #D8DCD5;cursor:crosshair" width="1280" height="800"></div>
+    <div class="flex flex-wrap gap-2 items-center"><input id="lt" class="in" style="max-width:20rem" placeholder="Yahan text likho" aria-label="Live view mein bhejne ka text">
+      <button class="btn btn-ghost btn-sm" type="button" id="lsend">Bhejo</button><button class="btn btn-ghost btn-sm" type="button" data-key="Enter">Enter</button><button class="btn btn-ghost btn-sm" type="button" data-key="Tab">Tab</button><button class="btn btn-ghost btn-sm" type="button" data-key="Backspace">Backspace</button>
+      {% for t in waiting %}<form method="post" action="/browser/task/{{ t.id }}/resume">{{ csrf() }}<button class="btn btn-accent btn-sm">Solved, continue</button></form>
+      <form method="post" action="/browser/task/{{ t.id }}/cancel">{{ csrf() }}<button class="btn btn-ghost btn-sm">Chhod do</button></form>{% endfor %}</div>
+  </div></section>
+<script>
+(function(){
+  var img=document.getElementById('lv'), tok=''; try{tok=JSON.parse(document.body.getAttribute('hx-headers'))['X-CSRF-Token'];}catch(e){}
+  function post(u,b){return fetch(u,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':tok},body:JSON.stringify(b)});}
+  function tick(){img.src='/browser/live.png?t='+Date.now();}
+  setInterval(tick,1500);
+  img.addEventListener('click',function(e){var r=img.getBoundingClientRect();post('/browser/live/click',{fx:(e.clientX-r.left)/r.width,fy:(e.clientY-r.top)/r.height}).then(function(){setTimeout(tick,400);});});
+  document.getElementById('lsend').addEventListener('click',function(){var t=document.getElementById('lt');post('/browser/live/type',{text:t.value}).then(function(){t.value='';setTimeout(tick,400);});});
+  document.querySelectorAll('[data-key]').forEach(function(b){b.addEventListener('click',function(){post('/browser/live/type',{key:b.getAttribute('data-key')}).then(function(){setTimeout(tick,400);});});});
+})();
+</script>
+{% endif %}
+
+<div class="grid lg:grid-cols-2 gap-4 mb-5">
+  <form method="post" action="/browser/add" class="panel panel-b grid gap-2">{{ csrf() }}
+    <b>Product pages padhwao</b>
+    <label class="f" for="bu">Har line mein ek product page ka https:// link</label>
+    <textarea class="in" id="bu" name="urls" rows="5" placeholder="https://supplier-site.com/product/123"></textarea>
+    <div><button class="btn btn-accent btn-sm">Line mein lagao</button></div>
+    <p class="help" style="display:block">Page par structured data (schema.org Product) ya og: tags hone chahiye, tabhi naam/price milta hai. Product <b>draft</b> banta hai: Products page par dekh kar website par lagao. Is product ka order browser se nahi jaata: order aane par wo "haath se" wale queue mein aata hai.</p></form>
+  <form method="post" action="/browser/recipe" class="panel panel-b grid gap-2">{{ csrf() }}
+    <b>Apni recipe (ek page, kuch steps)</b>
+    <textarea class="in" name="steps" rows="5" spellcheck="false">[{"do":"goto","url":"https://example.com"},{"do":"wait","sec":2},{"do":"extract","selector":"h1","as":"heading"}]</textarea>
+    <div><button class="btn btn-ghost btn-sm">Recipe chalao</button></div>
+    <p class="help" style="display:block">Steps: goto, wait, click, scroll, extract. Typing, login aur kharidari recipe mein nahi hoti.</p></form>
+</div>
+
+<form method="post" action="/browser/settings" class="panel panel-b grid gap-3 mb-5">{{ csrf() }}
+  <div class="flex items-center gap-3"><b>Browser agent</b><label class="flex items-center gap-2 text-sm"><input type="checkbox" name="on" value="1" {{ 'checked' if cfg.on }}> Chalu</label>
+    <span class="chip chip-{{ 'ok' if cfg.binary or cfg.cdp_url else 'warn' }}">{{ 'Obscura mila' if cfg.binary else ('CDP address diya' if cfg.cdp_url else 'Obscura nahi mila') }}</span>{% if live %}<span class="chip chip-ok">browser khula</span>{% endif %}</div>
+  <div class="grid sm:grid-cols-2 gap-3">
+    <div><label class="f" for="bb">Obscura exe ka path</label><input class="in" id="bb" name="binary" value="{{ cfg.binary }}" placeholder="C:\tools\obscura\obscura.exe"></div>
+    <div><label class="f" for="bc">Ya koi CDP browser ka address</label><input class="in" id="bc" name="cdp_url" value="{{ cfg.cdp_url }}" placeholder="http://127.0.0.1:9222"></div>
+    <div><label class="f" for="ba">Launch flags ({port} = port)</label><input class="in" id="ba" name="args" value="{{ cfg.args }}"></div>
+    <div><label class="f" for="bp">Port</label><input class="in num" id="bp" name="browser_port" value="{{ cfg.port }}"></div>
+    <div><label class="f" for="bt">Ek round mein pages</label><input class="in num" id="bt" name="browser_batch" value="{{ cfg.batch }}"></div>
+    <div><label class="f" for="bw">Price dobara dekhna (ghante)</label><input class="in num" id="bw" name="browser_watch_hours" value="{{ cfg.watch_hours }}"></div>
+    <div><label class="f" for="bm">Markup % (cost ke upar)</label><input class="in num" id="bm" name="markup" value="{{ cfg.markup }}"></div>
+  </div>
+  <div><button class="btn btn-accent btn-sm">Save karo</button></div>
+</form>
+
+<div class="panel"><div class="panel-h"><h2 class="display text-lg font-bold">Tasks</h2></div>
+  {% if tasks %}<div class="panel-b overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left muted"><th>#</th><th>Kind</th><th>Page</th><th>Status</th><th>Note</th><th></th></tr></thead><tbody>
+  {% for t in tasks %}<tr class="border-t" style="border-color:#E5E8E2"><td>{{ t.id }}</td><td>{{ t.kind }}</td><td style="max-width:22rem;overflow-wrap:anywhere">{{ t.url }}</td>
+    <td><span class="chip chip-{{ 'ok' if t.status == 'done' else ('bad' if t.status in ('error', 'needs_human') else 'warn') }}">{{ t.status|st }}</span></td><td class="text-xs">{{ t.note }}{% if t.result_json and t.kind == 'recipe' and t.status == 'done' %}<br><code>{{ t.result_json }}</code>{% endif %}</td>
+    <td class="flex gap-1">{% if t.status in ('error', 'done') %}<form method="post" action="/browser/task/{{ t.id }}/retry">{{ csrf() }}<button class="btn btn-ghost btn-sm">Dobara</button></form>{% endif %}
+      {% if t.status == 'queued' %}<form method="post" action="/browser/task/{{ t.id }}/cancel">{{ csrf() }}<button class="btn btn-ghost btn-sm">Cancel</button></form>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<p class="panel-b muted">Abhi koi task nahi. Upar se product page ka link daalo.</p>{% endif %}</div>
+{% endblock %}

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "partials/_macros.html" import csrf with context %}
+{% block title %}VPS par host karo - AIO Autonomous Business Framework{% endblock %}
+{% block content %}
+<div class="mb-5"><h1 class="display text-3xl font-extrabold">Apne VPS par host karo</h1>
+  <p class="muted mt-1 max-w-[72ch]">Render/Vercel ke alawa ek aur rasta: apne kisi bhi VPS (Linux ya Windows) ka SSH login daalo, aur ye project wahan apne aap install ho kar service ki tarah chalne lagega (reboot ke baad bhi chalu rahega). Ye bilkul FRESH install hota hai - naya database, nayi SECRET_KEY, naya admin login (niche jo doge wahi) - is computer ki abhi ki settings VPS par copy nahi hoti.</p>
+  <p class="help max-w-[72ch]">Dhyan: ye feature kisi real VPS par abhi tak live-test nahi hua hai (yahan test karne ke liye koi VPS maujood nahi tha) - pehle kisi sasti/throwaway VPS par try karo, phir apni asli VPS par.</p></div>
+
+<section class="panel mb-6 max-w-[860px]"><div class="panel-h"><h2 class="display text-lg font-bold">VPS ka login</h2>
+  <span class="chip {{ {'ok':'chip-ok','error':'chip-warn','running':'chip-dry'}.get(vstate,'chip-off') }}">{{ {'ok':'ho gaya','error':'rukavat','running':'setup chal raha hai','idle':'abhi chalaya nahi'}.get(vstate,vstate) }}</span></div>
+  <div class="panel-b grid gap-3">
+    <form method="post" action="/vpshost/test" class="grid gap-2">{{ csrf() }}
+      <div class="grid gap-2" style="grid-template-columns:2fr 1fr">
+        <div><label class="f" for="t-host">VPS host/IP</label><input class="in" id="t-host" name="host" value="{{ v.vps_host }}" placeholder="203.0.113.10 ya myvps.example.com" required></div>
+        <div><label class="f" for="t-port">SSH port</label><input class="in" id="t-port" name="port" value="{{ v.vps_port or '22' }}"></div>
+      </div>
+      <div><label class="f" for="t-user">SSH username</label><input class="in" id="t-user" name="user" value="{{ v.vps_user or 'root' }}"></div>
+      <div class="flex flex-wrap gap-4 text-sm">
+        <label class="flex items-center gap-1"><input type="radio" name="auth_method" value="password" {{ 'checked' if v.vps_auth != 'key' }}> Password se</label>
+        <label class="flex items-center gap-1"><input type="radio" name="auth_method" value="key" {{ 'checked' if v.vps_auth == 'key' }}> Private key se</label>
+      </div>
+      <div><label class="f" for="t-secret">Password ya private key {% if has_secret %}<span class="help">(khali chhodo to pehle se save hui wahi use hogi)</span>{% endif %}</label>
+        <textarea class="in" id="t-secret" name="secret" rows="3" placeholder="Password, ya -----BEGIN ... PRIVATE KEY----- poori key"></textarea></div>
+      <div><label class="f" for="t-pass">Private key ka passphrase (agar hai to)</label><input class="in" id="t-pass" type="password" name="passphrase"></div>
+      <div><button class="btn btn-ghost btn-sm">Connection test karo</button></div>
+    </form>
+
+    <form method="post" action="/vpshost/deploy" class="grid gap-2 mt-2" style="border-top:1px dashed #D8DCD5;padding-top:.75rem">{{ csrf() }}
+      <div class="grid gap-2" style="grid-template-columns:2fr 1fr">
+        <div><label class="f" for="d-host">VPS host/IP</label><input class="in" id="d-host" name="host" value="{{ v.vps_host }}" required></div>
+        <div><label class="f" for="d-port">SSH port</label><input class="in" id="d-port" name="port" value="{{ v.vps_port or '22' }}"></div>
+      </div>
+      <div><label class="f" for="d-user">SSH username</label><input class="in" id="d-user" name="user" value="{{ v.vps_user or 'root' }}"></div>
+      <div class="flex flex-wrap gap-4 text-sm">
+        <label class="flex items-center gap-1"><input type="radio" name="auth_method" value="password" {{ 'checked' if v.vps_auth != 'key' }}> Password se</label>
+        <label class="flex items-center gap-1"><input type="radio" name="auth_method" value="key" {{ 'checked' if v.vps_auth == 'key' }}> Private key se</label>
+      </div>
+      <div><label class="f" for="d-secret">Password ya private key {% if has_secret %}<span class="help">(khali chhodo to pehle se save hui wahi use hogi)</span>{% endif %}</label>
+        <textarea class="in" id="d-secret" name="secret" rows="3"></textarea></div>
+      <div><label class="f" for="d-pass">Private key ka passphrase (agar hai to)</label><input class="in" id="d-pass" type="password" name="passphrase"></div>
+      <div><label class="f" for="d-os">VPS ka OS</label>
+        <select class="in" id="d-os" name="os_choice">
+          <option value="auto" {{ 'selected' if v.vps_os not in ('linux','windows') }}>Khud pehchano</option>
+          <option value="linux" {{ 'selected' if v.vps_os == 'linux' }}>Linux</option>
+          <option value="windows" {{ 'selected' if v.vps_os == 'windows' }}>Windows</option>
+        </select></div>
+      <div class="grid gap-2" style="grid-template-columns:1fr 1fr">
+        <div><label class="f" for="d-aport">App kis port par chale</label><input class="in" id="d-aport" name="app_port" value="{{ v.vps_app_port or '8000' }}"></div>
+        <div><label class="f" for="d-auser">Naya admin username</label><input class="in" id="d-auser" name="admin_username" value="{{ v.vps_admin_user or 'admin' }}"></div>
+      </div>
+      <div><label class="f" for="d-apass">Naya admin password (VPS ke is naye panel ke liye, kam se kam 8 akshar)</label><input class="in" id="d-apass" type="password" name="admin_password" required></div>
+      <div><button class="btn btn-accent btn-sm">VPS par install karo aur start karo</button></div>
+      <p class="help">Ye step VPS par Python install karega (agar nahi hai), virtual environment banayega, project ke packages install karega, aur ek service (systemd ya Windows Task Scheduler) bana kar app ko start karega - reboot ke baad bhi chalti rahegi.</p>
+    </form>
+
+    {% if vlog %}<ol class="text-sm grid gap-1" style="list-style:none;padding:0">{% for lv, m in vlog %}<li style="color:{{ {'ok':'#1E7A3A','warn':'#8A5A00','error':'#B3261E'}.get(lv,'inherit') }}">{{ {'ok':'&#10003;','warn':'!','error':'&#10007;'}.get(lv,'&middot;')|safe }} {{ m }}</li>{% endfor %}</ol>{% endif %}
+    {% if vstate == 'ok' and vurl %}<div class="help"><b>Ho gaya:</b> <a class="underline" href="{{ vurl }}" target="_blank" rel="noopener">{{ vurl }}</a> par apna naya admin panel khulna chahiye (username/password wahi jo upar diya). Ye bhi ek FRESH install hai: Rehearsal (Dry-Run) mode ON hai, waha CJ key/settings dobara daalni hongi, aur jab check kar lo tab khud Live on karna.</div>{% endif %}
+  </div></section>
+{% if vstate == 'running' %}<script>setTimeout(function(){location.reload()},4000)</script>{% endif %}
+
+<section class="panel mb-6 max-w-[860px]"><div class="panel-h"><h2 class="display text-lg font-bold">Khud se bhi chala sakte ho</h2></div>
+  <div class="panel-b text-sm grid gap-1">
+    <p>Agar chaho to upar wala button use kiye bina, project ke andar <code class="num">deploy/vps_setup_linux.sh</code> (Linux) ya <code class="num">deploy/vps_setup_windows.ps1</code> (Windows) file seedhe VPS par copy karke khud bhi chala sakte ho - ye wahi do files hain jo ye page khud VPS par bhejti hai.</p>
+    <p class="help">Security: password/key sirf VPS se connect karne ke liye use hota hai, encrypted save hota hai (waisi hi tarah jaise CJ key ya baaki keys save hoti hain), aur VPS par pehli baar connect hone par uski fingerprint khud trust kar li jaati hai - bilkul waise jaise tumhara apna SSH client pehli baar karta hai.</p>
+  </div></section>
+{% endblock %}

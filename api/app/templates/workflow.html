@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Workflow - AIO Autonomous Business Framework{% endblock %}
+{% block livemode %}off{% endblock %}
+{% block content %}
+<div class="mb-5"><h1 class="display text-3xl font-extrabold">Workflow: sabhi frameworks kaise kaam karte hain</h1>
+  <p class="muted mt-1 max-w-[75ch]">Ye ek project ke andar <b>4 alag business frameworks</b> hain (Affiliate, Dropship, Print-on-demand, Ebook), har ek ka apna poora workflow - account connect karne se lekar paise Money page tak pahunchne tak. Har framework ka step-by-step kaam yahan ek hi jagah hai. Page-by-page "kaise use karein" ke liye <a class="underline" href="/guide">Guide</a> dekho; ye page sirf "andar kya ho raha hai" batata hai. Version {{ version }}.</p></div>
+
+<nav class="panel mb-6" aria-label="Workflow contents"><div class="panel-b"><ol class="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-1 text-sm list-decimal pl-5">
+  <li><a href="#overview">Switchboard: ek saath kitne chal sakte hain</a></li>
+  <li><a href="#affiliate">Affiliate framework</a></li>
+  <li><a href="#dropship">Dropship framework</a></li>
+  <li><a href="#pod">Print-on-demand framework</a></li>
+  <li><a href="#ebook">Ebook framework</a></li>
+  <li><a href="#cross">Sabhi frameworks ke saath chalne waale engines</a></li>
+  <li><a href="#combined">Ek order/sale ka poora safar (ek tasveer mein)</a></li>
+  <li><a href="#money">Paisa kahan jama hota hai</a></li>
+  <li><a href="#start">Kahan se shuru karein</a></li>
+</ol></div></nav>
+
+<div class="grid gap-6 max-w-[88ch]">
+
+<section class="panel" id="overview"><div class="panel-h"><h2 class="display text-lg font-bold">1. Switchboard: ek saath kitne framework chal sakte hain</h2></div><div class="panel-b grid gap-2 text-sm">
+  <p><a class="underline" href="/business">Business switchboard</a> par 4 frameworks ka alag-alag ON/OFF hai - <b>Affiliate</b>, <b>Print-on-demand (POD)</b>, <b>Dropship</b>, <b>Ebook</b>. Ye binary "ya ye ya wo" nahi hai: jitne chaho utne ek saath ON kar sakte ho (jaise Affiliate + Ebook, ya sirf POD, ya sabhi 4). Jo business OFF hai uske agents sirf so jaate hain - code delete nahi hota, settings wahin rehti hain, jab chaho wapas ON karo.</p>
+  <p>Do cheezein har business ka style tay karti hain:</p>
+  <ul class="list-disc pl-5 grid gap-1">
+    <li><b>"Sells" (apna cart/checkout hai)</b>: sirf Dropship aur POD. In dono ka <b>Shop</b> website hai (ek hi merged cart) jahan customer seedha kharidta hai, payment leta hai, order track hota hai.</li>
+    <li><b>"Content/no-cart"</b>: Affiliate aur Ebook, dono ka <b>Content</b> website hai (blog/traffic se chalta hai). Affiliate mein product par click karte hi customer merchant ki site par chala jaata hai (yahan checkout nahi hota - commission network se milta hai). Ebook alag hai: usi website se seedha PDF bikta hai (apna chhota checkout: UPI/manual ya Razorpay, ya Gumroad jaisi bahar ki service).</li>
+  </ul>
+  <p class="muted">Koi bhi business OFF ho to uska menu link aur agents chhupe rehte hain, taaki UI confuse na kare. Sabhi 4 ka configure-karne-ka-option ek hi jagah bhi milta hai: <a class="underline" href="/setup">Setup wizard</a> (v24.22) - jo business ON hai uske steps "zaroori" dikhte hain, baaki optional.</p>
+</div></section>
+
+<section class="panel" id="affiliate"><div class="panel-h"><h2 class="display text-lg font-bold">2. Affiliate framework - kaise kaam karta hai</h2></div><div class="panel-b grid gap-2 text-sm">
+  <p><b>Kya karta hai:</b> tumhari website par kisi aur ke product ka link dikhta hai ("Buy at ..."). Customer click karke us merchant ki site par jaake khareedta hai. Tumhara koi stock, order ya shipping nahi hota - sirf commission milta hai.</p>
+  <ol class="list-decimal pl-5 grid gap-1">
+    <li><b>Program jodo:</b> <a class="underline" href="/programs">Programs</a> page par 30 affiliate/POD programs hain commission ke hisaab se rank kiye hue (Awin, impact, CJ Affiliate, Amazon, eBay, Digistore24, ClickBank, Cuelinks, Rakuten, Zazzle, Banggood, aur bhi). Jis mein account pehle se approve hai (ya approve karwa sakte ho) usko connect karo - product feed URL, ya API key, jo wo mange.</li>
+    <li><b>Products aate hain:</b> Affiliate agent (har ghante) feed/API se naye partner products utha kar Content website ke liye tayyar karta hai.</li>
+    <li><b>Website par dikhna:</b> Content site par product "Buy at &lt;merchant&gt;" link ke saath aata hai - cart ya checkout nahi hota, bas click-through.</li>
+    <li><b>Customer click + kharidari:</b> customer click karta hai, tumhara tracked affiliate link use karke merchant ki site khulti hai, wahan wo kharidta hai.</li>
+    <li><b>Kamai sync:</b> Earnings agent (har ghante) Awin/impact/CJ Affiliate jaise networks ki <b>asli earnings API</b> se commission padhta hai (andaaza nahi lagata - jo network ne bheja wahi dikhta hai, pending commission baad mein decline bhi ho sakti hai).</li>
+    <li><b>Dikhta kahan hai:</b> <a class="underline" href="/earnings">Earnings</a> page par network-wise kamai, Dashboard par roz/hafte ka total, Money page ke "Affiliate" row mein.</li>
+  </ol>
+  <p class="muted">Jo programs sirf "feed URL" maangte hain unka product-laana poora khud-kaar hai. Amazon/eBay jaise live-search wale programs API key maangte hain. Printful/Printify yahan affiliate-style (apne designs) ke roop mein bhi list hain, par unka asli use POD framework hai (niche dekho).</p>
+</div></section>
+
+<section class="panel" id="dropship"><div class="panel-h"><h2 class="display text-lg font-bold">3. Dropship framework - kaise kaam karta hai</h2></div><div class="panel-b grid gap-2 text-sm">
+  <p><b>Kya karta hai:</b> tum apne Shop website par bechte ho, par stock supplier (CJ Dropshipping) ke paas hota hai. Order aate hi supplier ko bheja jaata hai, wahi customer ke address par seedha bhejta hai.</p>
+  <ol class="list-decimal pl-5 grid gap-1">
+    <li><b>Supplier jodo:</b> <a class="underline" href="/connect">Connect</a> (ya <a class="underline" href="/keys">API Keys</a>) par CJ Dropshipping ki ek API key daalo - koi Authorize step nahi, token apne aap renew hota hai.</li>
+    <li><b>Products import:</b> <a class="underline" href="/catalog">Import products</a> se CJ ke catalog se product chuno (ya autocatalog agent CJ se naye/badle products khud utha leta hai). Shipping method Settings mein "AUTO" rakho to CJ ka sabse sasta method khud chun jaata hai.</li>
+    <li><b>Customer order karta hai:</b> Shop website par kharidari hoti hai (apni website se, ya Shopify/WooCommerce se bhi agar dusra store jod rakha hai). Order webhook se seedha aata hai, ya Sweeper agent (~5 min) miss hua order pakad leta hai.</li>
+    <li><b>Checks:</b> <b>Risk check</b> (fake email/address/bahut bada order - score upar ho to Approvals mein ruk jaata hai), <b>Margin guard</b> (profit minimum se kam ho to loss mein nahi becha jaata).</li>
+    <li><b>Approval (agar zaroori ho):</b> bada ya risky order <a class="underline" href="/approvals">Approvals</a> mein tumhari haan ka intezaar karta hai; chhote/safe order seedha aage badhte hain.</li>
+    <li><b>Supplier ko order:</b> Router agent (~20 sec) order ko CJ ki API se bhej deta hai. <b>Rehearsal (DRY-RUN) ON</b> ho (default) to sirf nakli order jaata hai, asli paisa/maal nahi chalta.</li>
+    <li><b>Tracking:</b> Tracking agent (~2 min) CJ se tracking number laata hai, store par daalta hai, (email ON ho to) customer ko bhejta hai.</li>
+    <li><b>Price/stock sync:</b> Stock agent (~30 min) CJ se latest price/stock check karta hai; nuksaan wala product chhupa deta hai, ya backup supplier par switch karta hai.</li>
+    <li><b>Reconcile + profit:</b> Reconciler agent (~6 ghante) store aur CJ ke records match karta hai; Money page ke Shop row mein asli profit (revenue - refund - product cost - shipping - payment fee) dikhta hai.</li>
+    <li><b>Return/refund:</b> order page se "Return kholo" - approve hone par refund likho, Money mein profit apne aap ghat jaata hai.</li>
+  </ol>
+  <p class="muted">Strategy agent (price arbitrage: jis desh mein mehenga bikta hai wahan ka price lagana) is framework ke upar optional layer hai - dekho #cross section.</p>
+</div></section>
+
+<section class="panel" id="pod"><div class="panel-h"><h2 class="display text-lg font-bold">4. Print-on-demand (POD) framework - kaise kaam karta hai</h2></div><div class="panel-b grid gap-2 text-sm">
+  <p><b>Kya karta hai:</b> apne design (abhi text/typography-based, AI photo nahi) t-shirt/mug/phone-case/poster jaisi cheezon par chhapwa kar bechte ho. Printful/Printify print karke seedha customer ko bhejte hain - tumhare paas koi stock nahi hota, bilkul dropship jaisa hi par supplier khud print bhi karta hai.</p>
+  <ol class="list-decimal pl-5 grid gap-1">
+    <li><b>Supplier jodo:</b> <a class="underline" href="/connect">Connect</a> par Printful ya Printify ka API token daalo. (v24.22 fix: Printful ka account agar ek se zyada store cover karta hai to Store ID khud detect ho jaata hai agar sirf ek hi store hai, warna kaunsa store chaho wo poochta hai - pehle ye blank chhodne par error aata tha, ab nahi.)</li>
+    <li><b>Niche aur product type:</b> <a class="underline" href="/pod">Print-on-demand</a> page par apni niche(s) (jaise "gym motivation", "dog lover") aur product types chuno (t-shirt, hoodie, mug, phone case, poster, tote, bottle, mouse pad, sticker).</li>
+    <li><b>Design banna:</b> POD agent (~30 min, roz ka ek max limit) har run mein kuch naye designs banata hai - text/slogan code se generate hota hai (AI model jod rakha ho to AI se behtar slogans, warna built-in list se). Brand/character/celebrity jaise shabd khud hat jaate hain (koi copyright wala design nahi).</li>
+    <li><b>Publish:</b> design Printful/Printify ki API se chune hue product types par chadhta hai aur sahi margin ke saath Shop website par list ho jaata hai.</li>
+    <li><b>Customer order karta hai:</b> Shop website se wahi checkout jo Dropship bhi use karta hai (ek hi cart).</li>
+    <li><b>Order supplier ko:</b> order Printful/Printify ko jaata hai - wahi print karke seedha customer ko ship karte hain. Tracking/status wahi Router+Tracking agent pattern follow karta hai jo Dropship mein hai.</li>
+    <li><b>Profit:</b> Money page mein POD bhi Shop row ka hissa hai (profit = bechne ka daam - Printful/Printify ka base cost).</li>
+  </ol>
+  <p class="muted">AI art (apna image-generation API key dede to photo-wale designs bhi) aur trending-niche signal (YouTube ke free trending chart se category-level hint, kabhi kisi specific character/celebrity ka naam nahi) dono opt-in extra hain, POD page par.</p>
+</div></section>
+
+<section class="panel" id="ebook"><div class="panel-h"><h2 class="display text-lg font-bold">5. Ebook framework - kaise kaam karta hai</h2></div><div class="panel-b grid gap-2 text-sm">
+  <p><b>Kya karta hai:</b> apni khud ki PDF ebook/planner banate aur becho - koi physical product nahi, koi supplier nahi, sirf ek PDF jo download ho jaata hai.</p>
+  <ol class="list-decimal pl-5 grid gap-1">
+    <li><b>Ebook banao:</b> <a class="underline" href="/ebook">Ebook business</a> page par 3 tarike - <b>AI se</b> likhwao (AI model jodna zaroori), <b>printable planner</b> bina AI ke, ya <b>apna khud ka text/PDF</b> upload karo. PDF aur cover khud ban jaate hain.</li>
+    <li><b>Review:</b> naya ebook pehle <b>draft</b> mein rehta hai - PDF kholo, padho, theek lage to "List karo" dabao (ya auto-list ON karo to bina dekhe hi list hoga - risky, isliye default OFF jaisa rehta hai).</li>
+    <li><b>Dikhna:</b> Content website ke <code>/ebooks.html</code> par (shop header ke "Ebooks" link se, ya storefront-sites/content se seedha) customer ko dikhta hai.</li>
+    <li><b>Kharidari:</b> UPI/manual mein customer pay karke screenshot bhejta hai - tum apne bank mein dekh kar "Mark paid" dabate ho; Razorpay jod rakha ho to khud confirm ho jaata hai. Ya Gumroad/Payhip/Lemon Squeezy jaisi bahar ki service par product bana kar uska link yahan daal sakte ho (Gumroad token jodo to uski sales Money page mein bhi aati hain).</li>
+    <li><b>Delivery:</b> paid hote hi download link khul jaata hai, (email set ho to) customer ko mail bhi jaata hai.</li>
+    <li><b>Profit:</b> Money page ke Ebook row mein.</li>
+  </ol>
+  <p class="muted">Ebook business par kabhi koi supplier/CJ/shipping involved nahi hota - sabse simple framework hai is project mein. Tax/GST ke niyam tumhari zimmedari hain (invoice sirf simple bill deta hai).</p>
+</div></section>
+
+<section class="panel" id="cross"><div class="panel-h"><h2 class="display text-lg font-bold">6. Sabhi frameworks ke saath chalne waale engines</h2></div><div class="panel-b grid gap-2 text-sm">
+  <p>Upar ke 4 frameworks ke alawa, kuch systems har business ke saath (ya kayi businesses ke saath ek saath) kaam karte hain:</p>
+  <dl class="grid gap-2">
+    <div><dt><b>Strategy (price arbitrage)</b></dt><dd class="muted">Sirf Dropship/POD ke liye: jis desh mein ek product mehenga bikta hai wahan ka price dekh kar apna price thoda neeche lagana (undercut), taaki profit bhi bache aur customer ko sasta bhi lage. <a class="underline" href="/strategy">Strategy</a> page par Suggest-only se Autopilot tak.</dd></div>
+    <div><dt><b>Risk check</b></dt><dd class="muted">Har Dropship/POD order ko 0-100 score deta hai (fake email, adhura address, bahut bada order). Limit se upar = <a class="underline" href="/approvals">Approvals</a> mein ruk jaata hai.</dd></div>
+    <div><dt><b>Money (P&amp;L)</b></dt><dd class="muted"><a class="underline" href="/pnl">Money</a> page par har business (Shop = Dropship+POD, Affiliate, Ebook) ka alag-alag revenue/cost/kharcha/profit - sab frameworks ki kamai yahin milti hai.</dd></div>
+    <div><dt><b>Returns</b></dt><dd class="muted">Dropship/POD order ka return/refund record (asli refund tum apne payment provider se karte ho, yahan sirf hisaab hota hai).</dd></div>
+    <div><dt><b>Traffic aur Marketing</b></dt><dd class="muted">Blog/SEO page (<a class="underline" href="/traffic">Traffic</a>), video scripts (<a class="underline" href="/video">Video</a>), ads draft (<a class="underline" href="/ads">Ads</a>) - sabhi businesses ke products/ebooks ke liye content banate hain, taaki organic traffic aaye. Kisi ko bhi khud paisa kharch karne ki permission nahi hai (ads sirf draft hain).</dd></div>
+    <div><dt><b>Support</b></dt><dd class="muted">Customer tickets ka jawab AI/template se draft hota hai (<a class="underline" href="/support">Support</a>) - khud kabhi nahi bhejta, sirf whitelist wale order/tracking sawalon ke liye auto-send ON kar sakte ho.</dd></div>
+    <div><dt><b>AI Assistant + AI Coder Agents</b></dt><dd class="muted">Assistant tumhare sawalon ka jawab deta hai; <a class="underline" href="/coder">AI Coder Agents</a> khud project ke code mein bug/security/performance dhoondh kar fix suggest karta hai (Accept karne par hi apply hota hai).</dd></div>
+    <div><dt><b>Setup wizard</b></dt><dd class="muted"><a class="underline" href="/setup">Setup</a> ek hi page par sabhi 4 frameworks ke configure-karne-ke-options dikhata hai - jo business ON hai uske steps "zaroori" (required) dikhte hain (v24.22).</dd></div>
+    <div><dt><b>Hosting</b></dt><dd class="muted">Website Vercel (front) + Render (backend) par free CLI-login se, ya apne kisi bhi <a class="underline" href="/vpshost">VPS</a> par SSH credentials se (v24.21) - dono tarike parallel hain, jo chaho use karo.</dd></div>
+    <div><dt><b>Security</b></dt><dd class="muted">Ek hi internal account, uspar 2FA. Har secret (CJ key, mail password, AI key, VPS password) encrypted save hota hai.</dd></div>
+  </dl>
+</div></section>
+
+<section class="panel" id="combined"><div class="panel-h"><h2 class="display text-lg font-bold">7. Ek order/sale ka poora safar (ek tasveer mein)</h2></div><div class="panel-b grid gap-2 text-sm">
+  <p class="muted">Sabhi 4 frameworks isi shape mein chalte hain - sirf beech ka "kisko bheja" badalta hai:</p>
+  <p style="font-family:ui-monospace,monospace;line-height:1.9;white-space:pre-wrap">Customer &rarr; Website (Shop ya Content) &rarr; [Risk/Margin check - sirf Shop] &rarr; [Approval agar zaroori - sirf Shop] &rarr; Supplier/Network ko bheja jaata hai &rarr; Tracking/Earnings sync hota hai &rarr; Money page par profit/kamai dikhti hai</p>
+  <ul class="list-disc pl-5 grid gap-1">
+    <li><b>Affiliate:</b> Website &rarr; click-through &rarr; merchant ki site &rarr; Network API se commission &rarr; Money</li>
+    <li><b>Dropship / POD:</b> Shop &rarr; Risk+Margin check &rarr; (Approval) &rarr; CJ/Printful/Printify ko order &rarr; Tracking sync &rarr; Money</li>
+    <li><b>Ebook:</b> Content &rarr; chhota checkout (UPI/Razorpay/Gumroad) &rarr; paid confirm &rarr; download link &rarr; Money</li>
+  </ul>
+</div></section>
+
+<section class="panel" id="money"><div class="panel-h"><h2 class="display text-lg font-bold">8. Paisa kahan jama hota hai</h2></div><div class="panel-b grid gap-2 text-sm">
+  <p>Har framework ki asli kamai alag jagah se aati hai, par dikhti sabki ek hi <a class="underline" href="/pnl">Money</a> page par:</p>
+  <ul class="list-disc pl-5 grid gap-1">
+    <li><b>Shop (Dropship + POD)</b>: tumhara apna payment gateway (jo bhi tumne apni website par laga rakha hai) - order ledger tab mein mahine-wise hisaab.</li>
+    <li><b>Affiliate</b>: har network (Awin/impact/CJ Affiliate/etc.) apne hisaab se tumhe pay karta hai - unka apna payout schedule hota hai, ye project sirf unki API se kamai <i>dikhata</i> hai, paisa khud nahi bhejta.</li>
+    <li><b>Ebook</b>: UPI/Razorpay seedha tumhare bank/account mein, ya Gumroad jaisi service apne schedule se pay karti hai.</li>
+  </ul>
+  <p class="muted">Business ki details (naam, GSTIN, invoice prefix, payment fee %) Money &gt; Settings tab mein bharo - wahi invoice aur profit calculation dono mein use hota hai.</p>
+</div></section>
+
+<section class="panel" id="start"><div class="panel-h"><h2 class="display text-lg font-bold">9. Kahan se shuru karein</h2></div><div class="panel-b grid gap-2 text-sm">
+  <ol class="list-decimal pl-5 grid gap-1">
+    <li><a class="underline" href="/business">Business switchboard</a> par jo bhi framework(s) chahiye wo ON karo.</li>
+    <li><a class="underline" href="/setup">Setup wizard</a> kholo - jo ON hai uske steps "zaroori" dikhenge, ek-ek karke poore karo.</li>
+    <li>Upar Start dabao - Rehearsal mode mein pehle dekho sab sahi chal raha hai, phir Live jao.</li>
+  </ol>
+  <p class="muted">Poore page-by-page details aur FAQ ke liye <a class="underline" href="/guide">Guide</a> dekho.</p>
+</div></section>
+
+</div>
+{% endblock %}

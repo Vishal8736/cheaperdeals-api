@@ -1,0 +1,33 @@
+/* v24.13: a small original CodeMirror 5 theme matching this app's own dark "code surface" colors (the same
+   #1A1D24 background the Review tab's find/replace blocks already used), so the IDE tab's editor looks like part
+   of this app rather than a dropped-in third-party widget. CodeMirror itself (lib/codemirror.js, the modes) is
+   vendored, unmodified, MIT-licensed; only this theme file is original to this project. */
+.cm-s-cheapedeal.CodeMirror{background:#1A1D24;color:#D8DCD5}
+.cm-s-cheapedeal .CodeMirror-gutters{background:#15181D;border-right:1px solid #2A2E38}
+.cm-s-cheapedeal .CodeMirror-linenumber{color:#5E6661}
+.cm-s-cheapedeal .CodeMirror-cursor{border-left:1.5px solid #fff}
+.cm-s-cheapedeal div.CodeMirror-selected{background:#30364A}
+.cm-s-cheapedeal .CodeMirror-activeline-background{background:#20242C}
+.cm-s-cheapedeal .cm-keyword{color:#9C8CFF}
+.cm-s-cheapedeal .cm-atom{color:#F2994A}
+.cm-s-cheapedeal .cm-number{color:#F2C94C}
+.cm-s-cheapedeal .cm-def{color:#6FCF97}
+.cm-s-cheapedeal .cm-variable{color:#D8DCD5}
+.cm-s-cheapedeal .cm-variable-2{color:#56CCF2}
+.cm-s-cheapedeal .cm-variable-3,.cm-s-cheapedeal .cm-type{color:#6FCF97}
+.cm-s-cheapedeal .cm-property{color:#56CCF2}
+.cm-s-cheapedeal .cm-operator{color:#D8DCD5}
+.cm-s-cheapedeal .cm-comment{color:#5E6661;font-style:italic}
+.cm-s-cheapedeal .cm-string,.cm-s-cheapedeal .cm-string-2{color:#F2994A}
+.cm-s-cheapedeal .cm-meta{color:#9C8CFF}
+.cm-s-cheapedeal .cm-qualifier{color:#9C8CFF}
+.cm-s-cheapedeal .cm-builtin{color:#6FCF97}
+.cm-s-cheapedeal .cm-bracket{color:#8A8F98}
+.cm-s-cheapedeal .cm-tag{color:#F2709C}
+.cm-s-cheapedeal .cm-attribute{color:#6FCF97}
+.cm-s-cheapedeal .cm-header{color:#9C8CFF}
+.cm-s-cheapedeal .cm-link{color:#56CCF2}
+.cm-s-cheapedeal .cm-error{background:rgba(184,50,31,.35)}
+.cm-s-cheapedeal .CodeMirror-matchingbracket{outline:1px solid #6A4CFF;color:inherit !important}
+/* inline marker for an AI suggestion's exact matching text, when that file is open in the IDE */
+.cm-ai-suggest{background:rgba(106,76,255,.22);border-bottom:1px dashed #9C8CFF}

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ebooks</title><meta name="description" content="Practical ebooks and printable planners. Instant download after payment.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+:root{--ink:#16202a;--mut:#5b6672;--bg:#faf8f3;--card:#fff;--line:#e4dfd3;--acc:#0b6e4f;--acc2:#f2b134}
+*{box-sizing:border-box}body{margin:0;font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+header{padding:28px 16px 8px;text-align:center}h1{margin:0;font-size:clamp(26px,5vw,40px);letter-spacing:-.02em}header p{margin:6px auto 0;max-width:46ch;color:var(--mut)}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.card img{width:100%;aspect-ratio:2/3;object-fit:cover;background:#eee;display:block}
+.card .b{padding:12px 14px 14px;display:grid;gap:6px;flex:1}.card h2{margin:0;font-size:17px;line-height:1.25}.sub{color:var(--mut);font-size:14px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto}.price{font-weight:700;font-size:18px}
+button,.btn{font:inherit;border:0;border-radius:10px;padding:10px 14px;background:var(--acc);color:#fff;cursor:pointer;font-weight:600}button.ghost{background:#eef0ea;color:var(--ink)}button:disabled{opacity:.6;cursor:wait}
+select,input,textarea{font:inherit;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+dialog{border:0;border-radius:16px;max-width:520px;width:calc(100% - 24px);padding:0;box-shadow:0 20px 60px rgba(0,0,0,.25)}dialog::backdrop{background:rgba(0,0,0,.45)}
+.pad{padding:18px;display:grid;gap:12px}.pad h3{margin:0}.close{position:absolute;right:10px;top:8px;background:none;color:var(--ink);font-size:22px;padding:4px 10px}
+ul.out{margin:0;padding-left:18px;color:var(--mut);font-size:14px}.note{font-size:13px;color:var(--mut)}.err{color:#b3261e;font-size:14px}.ok{color:var(--acc);font-weight:600}
+footer{text-align:center;color:var(--mut);font-size:13px;padding:30px 16px}
+#back{display:none;font-size:14px;margin:0 0 6px}#back a{color:var(--acc);text-decoration:none;font-weight:600}
+</style></head><body>
+<header><p id="back"><a href="/">&larr; Shop</a></p><h1 id="nm">Ebooks</h1><p>Practical guides and printable planners. Pay once, download instantly.</p>
+<div style="margin-top:12px;display:inline-block"><select id="cur" hidden aria-label="Currency"></select></div></header>
+<main><div id="msg" class="note" role="status"></div><div id="grid" class="grid"></div></main>
+<footer id="foot">Digital products: no shipping. If something is wrong with your file, write to us and we will fix it or refund you.</footer>
+<dialog id="dlg"><button class="close" id="x" aria-label="Close">&times;</button><div class="pad" id="dbody"></div></dialog>
+<script src="/config.js"></script>
+<script>
+(() => {
+  "use strict";
+  const API = (window.SHOP_API || "/api").replace(/\/$/, "");
+  const $ = (s) => document.querySelector(s);
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  let cfg = { rates: { USD: { rate: "1", symbol: "$" } }, currency: "USD", methods: [{ id: "manual", label: "Pay later" }], open: true }, items = [], cur = "USD";
+  async function api(path, opts = {}) {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 70000);
+    try {
+      const r = await fetch(API + path, { ...opts, signal: ctl.signal, headers: { "Content-Type": "application/json" } });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || j.detail || "Something went wrong. Please try again.");
+      return j;
+    } catch (e) { throw new Error(e.name === "AbortError" ? "The server is taking too long. Please try again in a minute." : e.message); } finally { clearTimeout(t); }
+  }
+  const rate = () => Number((cfg.rates[cur] || { rate: 1 }).rate), sym = () => (cfg.rates[cur] || { symbol: cur + " " }).symbol;
+  const money = (usd) => sym() + (Math.round(Number(usd) * rate() * 100) / 100).toFixed(2);
+  function draw() {
+    $("#nm").textContent = cfg.name ? cfg.name + " — Ebooks" : "Ebooks"; document.title = $("#nm").textContent;
+    const s = $("#cur"); const codes = Object.keys(cfg.rates); s.hidden = codes.length < 2; s.innerHTML = codes.map((c) => `<option ${c === cur ? "selected" : ""}>${esc(c)}</option>`).join("");
+    if (!cfg.open) { $("#msg").textContent = "The ebook shop is closed right now. Please come back soon."; $("#grid").innerHTML = ""; return; }
+    $("#msg").textContent = items.length ? "" : "New ebooks are on the way. Please check back soon.";
+    $("#grid").innerHTML = items.map((e, i) => `<article class="card"><img src="${esc(API + e.cover)}" alt="Cover of ${esc(e.title)}" loading="lazy">
+      <div class="b"><h2>${esc(e.title)}</h2><div class="sub">${esc(e.subtitle)}</div><div class="note">${e.pages} pages · PDF</div>
+      <div class="row"><span class="price">${money(e.price_usd)}</span><button data-i="${i}">View</button></div></div></article>`).join("");
+  }
+  function show(i) {
+    const e = items[i];
+    $("#dbody").innerHTML = `<h3>${esc(e.title)}</h3><div class="sub">${esc(e.subtitle)}</div><p>${esc(e.description)}</p>
+      ${e.outline.length ? `<b>Inside</b><ul class="out">${e.outline.map((h) => `<li>${esc(h)}</li>`).join("")}</ul>` : ""}
+      ${e.sample ? `<b>Free preview</b><p class="note">${esc(e.sample)}…</p>` : ""}
+      ${e.buy_url ? `<div class="row"><span class="price">${money(e.price_usd)}</span><a class="btn" id="ext" href="${esc(e.buy_url)}" target="_blank" rel="noopener">Buy now</a></div><p class="note">Secure checkout and download are handled on the seller's payment page.</p>` : `
+      <label>Your email (the download link comes here)<input id="em" type="email" autocomplete="email" required></label>
+      <label>Your name (optional)<input id="nmi" autocomplete="name"></label>
+      <label>Pay with<select id="mt">${cfg.methods.map((m) => `<option value="${esc(m.id)}">${esc(m.label)}</option>`).join("")}</select></label>
+      <div class="row"><span class="price">${money(e.price_usd)}</span><button id="buy">Buy now</button></div><div id="st" class="err" role="alert"></div>`}`;
+    if ($("#buy")) $("#buy").onclick = () => buy(e);
+    $("#dlg").showModal();
+  }
+  async function buy(e) {
+    const st = $("#st"), b = $("#buy"); st.textContent = ""; b.disabled = true;
+    try {
+      const o = await api("/shop/ebook/orders", { method: "POST", body: JSON.stringify({ ebook: e.token, email: $("#em").value, name: $("#nmi").value, method: $("#mt").value, currency: cur }) });
+      try { localStorage.setItem("ebook_order", o.token); } catch {}
+      if (o.method === "razorpay") return razor(o);
+      const p = o.pay || {};
+      let h = `<h3>Order ${esc(o.number)}</h3><p>Amount: <b>${esc(o.symbol)}${esc(o.total)}</b></p>`;
+      if (o.method === "upi") h += `<p>Pay by UPI to <b>${esc(p.vpa)}</b> — <a href="${esc(p.link)}">open UPI app</a></p><p class="note">${esc(p.note)}</p>
+        <label>Bank reference (UTR), after paying<input id="utr"></label><button id="utrb">Send reference</button><div id="us" class="note"></div>`;
+      else h += `<p>${esc(p.note || "We will send payment details to your email.")}</p>`;
+      h += `<p class="note">Your download link opens as soon as we confirm the payment. Keep this order number: ${esc(o.number)}.</p><div id="dl"></div>`;
+      $("#dbody").innerHTML = h;
+      const ub = $("#utrb"); if (ub) ub.onclick = async () => { try { await api(`/shop/ebook/orders/${o.token}/utr`, { method: "POST", body: JSON.stringify({ utr: $("#utr").value }) }); $("#us").textContent = "Thanks. We will check and unlock your download."; } catch (er) { $("#us").textContent = er.message; } };
+      poll(o.token);
+    } catch (er) { st.textContent = er.message; b.disabled = false; }
+  }
+  function razor(o) {
+    const s = document.createElement("script"); s.src = "https://checkout.razorpay.com/v1/checkout.js";
+    s.onload = () => new window.Razorpay({ key: cfg.razorpay_key, amount: o.pay.amount, currency: o.pay.currency, order_id: o.pay.order_id, name: cfg.name || "Ebooks",
+      handler: async (r) => { try { const j = await api(`/shop/ebook/orders/${o.token}/verify`, { method: "POST", body: JSON.stringify(r) }); done(j); } catch (er) { $("#dbody").innerHTML = `<p class="err">${esc(er.message)}</p>`; } } }).open();
+    s.onerror = () => { $("#st").textContent = "Could not load the payment window. Please try another method."; $("#buy").disabled = false; };
+    document.head.appendChild(s);
+  }
+  function done(j) { $("#dbody").innerHTML = `<h3 class="ok">Payment confirmed</h3><p>Order ${esc(j.number)}.</p><p><a class="btn" href="${esc(API + j.download)}">Download your ebook</a></p><p class="note">We also emailed the link if email is set up. Keep it private.</p>`; }
+  async function poll(token) {
+    for (let i = 0; i < 400 && $("#dlg").open; i++) {
+      await new Promise((r) => setTimeout(r, 6000));
+      try { const j = await api(`/shop/ebook/orders/${token}`); if (j.status === "paid") return done(j); if (j.status === "cancelled" || j.status === "refunded") return; } catch {}
+    }
+  }
+  $("#grid").addEventListener("click", (ev) => { const b = ev.target.closest("button[data-i]"); if (b) show(Number(b.dataset.i)); });
+  $("#x").onclick = () => $("#dlg").close();
+  $("#cur").onchange = (ev) => { cur = ev.target.value; draw(); };
+  // This page is reachable from the normal shop index on the "content" merged site (affiliate + ebook) and the
+  // undifferentiated "everything" bundle (empty SHOP_BIZ); show a way back there. A lone "ebook" dedicated site
+  // has no separate shop index (index.html IS this page there), so there is nowhere useful to go back to.
+  if (window.SHOP_BIZ === "content" || !window.SHOP_BIZ) $("#back").style.display = "block";
+  (async () => {
+    // opened from a saved order link? show its state
+    try { const t = new URLSearchParams(location.search).get("order") || localStorage.getItem("ebook_order"); if (t) { const j = await api(`/shop/ebook/orders/${t}`); if (j.status === "paid") { $("#dbody").innerHTML = ""; done(j); $("#dlg").showModal(); } } } catch {}
+    try { const j = await api("/shop/ebooks"); cfg = { ...cfg, ...j.config }; items = j.items; cur = cfg.currency || "USD"; } catch (e) { $("#msg").textContent = e.message; }
+    draw();
+  })();
+})();
+</script></body></html>

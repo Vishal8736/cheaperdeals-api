@@ -1,0 +1,32 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+SQLAlchemy==2.0.36
+psycopg[binary]==3.2.3
+Jinja2==3.1.5
+python-multipart==0.0.20
+itsdangerous==2.2.0
+httpx==0.28.1
+bcrypt==4.2.1
+tzdata==2024.2
+cryptography==43.0.3
+Pillow>=10.1,<13
+reportlab>=4.0,<6
+paramiko==5.1.0
+# v24.25 MCP server feature: mcp 2.x renamed FastMCP to MCPServer (breaking API change), so pin the 1.x line.
+# sse-starlette>=3.0.0 requires starlette>=0.49.1, which breaks this project's fastapi==0.115.6 (needs
+# starlette<0.42.0) - pin sse-starlette<3 so pip's resolver never tries to upgrade starlette. Verified: this
+# exact trio installs with zero dependency conflicts.
+starlette==0.41.3
+mcp==1.12.4
+sse-starlette==2.4.1
+# v24.27 fix: mcp==1.12.4 declares "pydantic>=2.8.0,<3.0.0" but its own code reaches into a PRIVATE,
+# undocumented pydantic internal (`pydantic._internal._typing_extra.eval_type_backport`) that a later
+# pydantic release can move or remove without that counting as a breaking change on pydantic's side. Every
+# other package in this file is pinned exact; pydantic/pydantic-settings were the one gap, left to whatever
+# fastapi/mcp's own loose transitive ranges resolved to - which silently differs between machines and over
+# time as new pydantic versions are published. That gap is exactly what broke a real install on Windows:
+# "ImportError: cannot import name 'eval_type_backport' from 'pydantic._internal._typing_extra'", every
+# single request, right after installing packages cleanly. Pinned to the exact versions verified working
+# end to end with this mcp==1.12.4/starlette==0.41.3/sse-starlette==2.4.1 set.
+pydantic==2.13.5
+pydantic-settings==2.16.3

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "partials/_macros.html" import csrf with context %}
+{% block title %}Video scripts - AIO Autonomous Business Framework{% endblock %}
+{% block content %}
+<div class="mb-5">
+  <h1 class="display text-3xl font-extrabold">Short-video scripts (Reels / Shorts / TikTok)</h1>
+  <p class="muted mt-1 max-w-[72ch]">Har naye product/ebook ke liye hook + script + caption + hashtags - sirf text, apne data ke facts se.</p>
+  <div class="help mt-2" style="display:block">Sach: ye video khud NAHI banata, NAHI post karta. Tum ye script padhkar apne phone se ya kisi bhi AI video tool se video banao, phir khud post karo. AI se likhwao to wo bhi sirf diye hue facts use karta hai; koi fake review/discount/urgency nahi.</div>
+</div>
+<form method="post" action="/video/run" class="mb-3">{{ csrf() }}<button class="btn btn-accent btn-sm">Abhi chalao</button></form>
+<form method="post" action="/video/settings" class="panel panel-b grid sm:grid-cols-[auto_auto] gap-3 mb-5 items-end">{{ csrf() }}
+  <div><label class="f" for="vd">Roz max scripts</label><input class="in num" id="vd" name="daily" value="{{ cfg.daily }}"></div>
+  <div><button class="btn btn-ghost btn-sm">Save</button></div>
+</form>
+<div class="panel"><div class="panel-h"><h2 class="display text-lg font-bold">Scripts ({{ scripts|length }})</h2></div>
+  {% if scripts %}<div class="panel-b grid gap-4">
+    {% for v in scripts %}<div class="border-b pb-3" style="border-color:#E5E8E2">
+      <div class="flex items-center gap-2 flex-wrap"><b>{{ v.title }}</b><span class="chip chip-off">{{ v.biz }}</span><span class="chip chip-off">{{ v.source }}</span>
+        <form method="post" action="/video/{{ v.id }}/delete" class="ml-auto" onsubmit="return confirm('Delete karna hai?')">{{ csrf() }}<button class="btn btn-ghost btn-sm">Delete</button></form></div>
+      <p class="text-sm mt-1"><b>Hook:</b> {{ v.hook }}</p>
+      <pre class="text-sm whitespace-pre-wrap mt-1" style="font-family:inherit">{{ v.script }}</pre>
+      <p class="text-xs muted mt-1">Caption: {{ v.captions }}</p>
+      <p class="text-xs muted">{{ v.hashtags }}</p></div>{% endfor %}
+  </div>{% else %}<p class="panel-b muted">Abhi koi script nahi. Products/ebooks listed hone par agent khud banayega.</p>{% endif %}</div>
+{% endblock %}

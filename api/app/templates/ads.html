@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "partials/_macros.html" import csrf with context %}
+{% block title %}Ads draft - AIO Autonomous Business Framework{% endblock %}
+{% block content %}
+<div class="mb-5">
+  <h1 class="display text-3xl font-extrabold">Ads draft (koi auto-spend nahi)</h1>
+  <p class="muted mt-1 max-w-[72ch]">Headline, body aur roz ke budget ka sujhaav - tum khud Google Ads / Meta Ads Manager mein paste karo ya CSV export karke import karo.</p>
+  <div class="help mt-2" style="display:block">Sach: ye kisi ad account se juda NAHI hai, koi API call Google/Meta ko nahi jaati, aur ye kabhi khud paisa kharch nahi karta. Paid ads mein paisa doob sakta hai agar click se bikri na ho - campaign banane se pehle har draft khud padh lo. Budget sirf ek sujhaav hai, hamara guarantee nahi.</div>
+</div>
+<div class="flex gap-2 mb-3"><form method="post" action="/ads/run">{{ csrf() }}<button class="btn btn-accent btn-sm">Abhi chalao</button></form>
+  <a class="btn btn-ghost btn-sm" href="/ads.csv">CSV export</a></div>
+<form method="post" action="/ads/settings" class="panel panel-b grid sm:grid-cols-[auto_auto_auto] gap-3 mb-5 items-end">{{ csrf() }}
+  <div><label class="f" for="ad">Roz max drafts</label><input class="in num" id="ad" name="daily" value="{{ cfg.daily }}"></div>
+  <div><label class="f" for="ab">Default roz ka budget (USD)</label><input class="in num" id="ab" name="default_budget" value="{{ cfg.default_budget }}"></div>
+  <div><button class="btn btn-ghost btn-sm">Save</button></div>
+</form>
+<div class="panel"><div class="panel-h"><h2 class="display text-lg font-bold">Drafts ({{ drafts|length }})</h2></div>
+  {% if drafts %}<div class="panel-b overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left muted"><th>Platform</th><th>Business</th><th>Headline</th><th>Text</th><th class="right">Budget/din</th><th></th></tr></thead><tbody>
+    {% for a in drafts %}<tr class="border-t" style="border-color:#E5E8E2"><td>{{ a.platform }}</td><td>{{ a.biz }}</td><td>{{ a.headline }}</td><td class="muted">{{ a.primary_text }}</td><td class="right num">${{ a.daily_budget_usd }}</td>
+      <td><form method="post" action="/ads/{{ a.id }}/delete" onsubmit="return confirm('Delete karna hai?')">{{ csrf() }}<button class="btn btn-ghost btn-sm">Delete</button></form></td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<p class="panel-b muted">Abhi koi draft nahi.</p>{% endif %}</div>
+{% endblock %}

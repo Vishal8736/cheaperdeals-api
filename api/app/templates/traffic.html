@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "partials/_macros.html" import csrf with context %}
+{% block title %}Traffic - AIO Autonomous Business Framework{% endblock %}
+{% block content %}
+<div class="mb-5">
+  <h1 class="display text-3xl font-extrabold">Traffic: visitor kaise aayenge</h1>
+  <p class="muted mt-1 max-w-[72ch]">Bina visitor ke kisi business ki kamai zero hai. Ye agent teen kaam karta hai: <b>blog posts</b> (search se visitor), <b>newsletter</b> (tumhare subscribers) aur <b>Telegram / Pinterest post</b> (tumhare apne channel / board par).</p>
+  <div class="help mt-2" style="display:block">Sach: post sirf tumhare product data ke facts se bante hain (naam, price, merchant, description). AI se likhwao to wo bhi sirf wahi facts use karta hai aur pehle <b>draft</b> rehta hai: tum padhkar publish karte ho. Affiliate pages par disclosure aur <code>rel="sponsored nofollow"</code> khud lagta hai. Newsletter sirf unhe jaata hai jinhone sign-up kiya, har mail mein unsubscribe link, aur email ki roz ki limit ke andar. Koi nakli account, spam ya jhooti "sirf 2 bache" nahi. Search mein aane mein hafte lagte hain: ye koi turant traffic nahi. Telegram/Pinterest asli account par abhi chala nahi.</div>
+</div>
+<div class="grid sm:grid-cols-4 gap-3 mb-5">
+  <div class="panel panel-b"><div class="muted text-sm">Posts</div><div class="display text-2xl font-extrabold">{{ posts|length }}</div></div>
+  <div class="panel panel-b"><div class="muted text-sm">Published</div><div class="display text-2xl font-extrabold">{{ posts|selectattr('status', 'equalto', 'published')|list|length }}</div></div>
+  <div class="panel panel-b"><div class="muted text-sm">Subscribers</div><div class="display text-2xl font-extrabold">{{ subs }}</div></div>
+  <div class="panel panel-b"><div class="muted text-sm">Social bheje</div><div class="display text-2xl font-extrabold">{{ social|selectattr('status', 'equalto', 'sent')|list|length }}</div></div>
+</div>
+<div class="help mb-5" style="display:block">Blog: {% if site %}<code>{{ site }}/blog</code> · sitemap <code>{{ site }}/sitemap.xml</code> (isse Google Search Console mein jodo){% else %}website ka link abhi nahi mila: Start ke baad ya Business page par site ka link daalo.{% endif %}</div>
+<form method="post" action="/traffic/run" class="mb-5">{{ csrf() }}<button class="btn btn-accent btn-sm">Abhi chalao</button></form>
+
+<form method="post" action="/traffic/settings" class="panel panel-b grid gap-3 mb-5">{{ csrf() }}
+  <b>Settings</b>
+  <div class="grid sm:grid-cols-4 gap-3">
+    <div><label class="f" for="pd">Roz naye posts</label><input class="in num" id="pd" name="posts_daily" value="{{ cfg.posts_daily }}"></div>
+    <div><label class="f" for="sd">Roz social posts (har channel)</label><input class="in num" id="sd" name="social_daily" value="{{ cfg.social_daily }}"></div>
+    <div><label class="f" for="nd">Newsletter har kitne din</label><input class="in num" id="nd" name="newsletter_days" value="{{ cfg.newsletter_days }}"></div>
+    <div class="grid gap-1 content-end text-sm"><label><input type="checkbox" name="review_ai" value="1" {{ 'checked' if cfg.review_ai }}> AI ka post pehle draft</label>
+      <label><input type="checkbox" name="newsletter_on" value="1" {{ 'checked' if cfg.newsletter_on }}> Newsletter chalu</label>
+      <label><input type="checkbox" name="priority_on" value="1" {{ 'checked' if cfg.priority_on }}> Best-performing products pehle (default OFF)</label></div>
+    <div class="help sm:col-span-2">Best-performing products pehle: jo products ke blog post zyada padhe ja rahe hain ya jinki sale ho rahi hai, unka content pehle banta hai - blog, video script aur ads draft teeno mein. Naye products (jinka abhi koi data nahi) bhi apni baari zaroor paate hain, bas pehle nahi.</div>
+  </div>
+  {% if cfg.newsletter_on and not mail_ok %}<div class="help" style="display:block">Newsletter ke liye Email page par apna mailbox jodo aur "customer emails" chalu karo.</div>{% endif %}
+  {% if cfg.newsletter_on and not backend %}<div class="help" style="display:block">Unsubscribe link ke liye backend (Render) ka address chahiye: pehle Start se host jodo.</div>{% endif %}
+  <div class="grid sm:grid-cols-2 gap-3">
+    <div class="grid gap-1"><b class="text-sm">Telegram channel {% if cfg.has_tg %}<span class="chip chip-ok">jura</span>{% endif %}</b>
+      <label class="f" for="tt">Bot token (BotFather se; khali = purana rahega)</label><input class="in" id="tt" name="tg_token" type="password" autocomplete="off">
+      <label class="f" for="tc">Channel (@naam ya id). Bot ko channel ka admin banao</label><input class="in" id="tc" name="tg_chat" value="{{ cfg.tg_chat }}" placeholder="@meri_deals"></div>
+    <div class="grid gap-1"><b class="text-sm">Pinterest {% if cfg.has_pin %}<span class="chip chip-ok">jura</span>{% endif %}</b>
+      <label class="f" for="pt">Access token (Pinterest developer app; khali = purana rahega)</label><input class="in" id="pt" name="pin_token" type="password" autocomplete="off">
+      <label class="f" for="pb">Board id</label><input class="in" id="pb" name="pin_board" value="{{ cfg.pin_board }}"></div>
+  </div>
+  <div><button class="btn btn-accent btn-sm">Save karo</button></div>
+</form>
+
+<div class="panel mb-5"><div class="panel-h"><h2 class="display text-lg font-bold">Posts</h2></div>
+  {% if posts %}<div class="panel-b overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left muted"><th>Title</th><th>Business</th><th>Source</th><th>SEO</th><th>Status</th><th></th></tr></thead><tbody>
+  {% for p in posts %}<tr class="border-t" style="border-color:#E5E8E2"><td>{{ p.title }}</td><td>{{ p.biz }}</td><td>{{ p.source }}</td>
+    <td><span class="chip chip-{{ 'ok' if p.seo_score >= 70 else ('warn' if p.seo_score >= 40 else 'bad') }}" title="{{ p.seo_tips }}">{{ p.seo_score }}/100</span></td>
+    <td><span class="chip chip-{{ 'ok' if p.status == 'published' else 'warn' }}">{{ p.status|st }}</span></td>
+    <td class="flex gap-1 flex-wrap"><a class="btn btn-ghost btn-sm" href="/traffic/post/{{ p.id }}" target="_blank" rel="noopener">Dekho</a>
+      {% if p.status != 'published' %}<form method="post" action="/traffic/post/{{ p.id }}/publish">{{ csrf() }}<button class="btn btn-accent btn-sm">Publish</button></form>
+      {% else %}<form method="post" action="/traffic/post/{{ p.id }}/unpublish">{{ csrf() }}<button class="btn btn-ghost btn-sm">Draft</button></form>{% endif %}
+      <form method="post" action="/traffic/post/{{ p.id }}/delete" onsubmit="return confirm('Post delete karna hai?')">{{ csrf() }}<button class="btn btn-ghost btn-sm">Delete</button></form></td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<p class="panel-b muted">Abhi koi post nahi. Jab products/ebooks live honge, agent khud banayega.</p>{% endif %}</div>
+<div class="panel"><div class="panel-h"><h2 class="display text-lg font-bold">Social posts</h2></div>
+  {% if social %}<div class="panel-b overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left muted"><th>Channel</th><th>Text</th><th>Status</th><th>Note</th></tr></thead><tbody>
+  {% for s in social %}<tr class="border-t" style="border-color:#E5E8E2"><td>{{ s.channel }}</td><td>{{ s.text[:90] }}</td><td><span class="chip chip-{{ 'ok' if s.status == 'sent' else ('bad' if s.status == 'error' else 'warn') }}">{{ s.status|st }}</span></td><td class="text-xs">{{ s.error }}</td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<p class="panel-b muted">Abhi kuch nahi bheja. Telegram ya Pinterest jodo.</p>{% endif %}</div>
+{% endblock %}
