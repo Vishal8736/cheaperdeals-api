@@ -1459,3 +1459,40 @@ def test_internal_connection_endpoint_only_takes_pod_types_and_never_overwrites(
     assert client.post("/internal/connection", json=body, headers=h).json()["ok"] is True
     assert client.post("/internal/connection", json={**body, "secrets": {"api_token": "other"}}, headers=h).json()["message"] == "already there"
     assert "pod_printful" in client.get("/internal/engine/status", headers=h).json()["connection_types"]
+
+
+# ---- v24.37: "Render ke auto-deploy ka intezaar" must end on time ----------------------------------------------------------
+def test_wait_never_outlasts_its_clock_budget_even_when_each_check_is_slow(monkeypatch):
+    now = [0.0]
+    monkeypatch.setattr(launch.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(launch, "SLEEP", lambda n: now.__setitem__(0, now[0] + n))
+    calls = []
+
+    def slow():  # every check itself takes 70 s (the version probe against a waking Render server)
+        calls.append(1)
+        now[0] += 70
+        return False
+    assert launch._wait(slow, 18, 10) is False
+    assert len(calls) <= 3 and now[0] <= 18 * 10 + 90  # was: 18 checks x ~80 s = 24 minutes
+
+
+def test_wait_reports_progress_about_once_a_minute_and_stops_when_true(monkeypatch):
+    now = [0.0]
+    monkeypatch.setattr(launch.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(launch, "SLEEP", lambda n: now.__setitem__(0, now[0] + n))
+    notes = []
+    assert launch._wait(lambda: now[0] > 200, 60, 10, note=notes.append) is True
+    assert 2 <= len(notes) <= 4 and notes == sorted(notes, reverse=True)
+
+
+def test_slow_render_build_ends_with_a_link_to_its_logs_not_a_hang(client, monkeypatch):
+    tok = login(client)
+    _hosted(client, tok)
+    now = [0.0]
+    monkeypatch.setattr(launch.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(launch, "SLEEP", lambda n: now.__setitem__(0, now[0] + n))
+    W["rver_seq"] = ["15.1"]  # Render never reports the new version
+    post(client, "/website/connect/update", tok)
+    st, lg, _ = state(client)
+    assert st == "error" and any("dashboard.render.com/web/srv-1/logs" in m for _, m in lg)
+    assert any("auto-deploy ka intezaar (1.5 minute" in m for _, m in lg) and any("build shuru kar diya" in m for _, m in lg)

@@ -172,10 +172,21 @@ def _warn_skipped(db) -> None:
         _log(db, "GitHub token ko 'workflow' permission nahi, isliye keep-alive file (" + ", ".join(gitpush.SKIPPED) + ") upload nahi hui. Zaruri nahi: server khud ko ping karta hai. Chahiye to terminal mein `gh auth refresh -h github.com -s workflow` chalao aur Start dobara dabao.", "warn")
 
 
-def _wait(cond, tries: int, every: int) -> bool:
+def _wait(cond, tries: int, every: int, note=None) -> bool:
+    """Poll cond up to `tries` times, `every` seconds apart - and never longer than tries*every seconds on the CLOCK. (A slow cond used to stretch this: v24.36's
+    version probe could take over a minute per try, so '3 minute' waits ran for tens of minutes.) note(minutes_left) is called about once a minute."""
+    start = time.monotonic()
+    budget = tries * every
+    last_note = start
     for i in range(tries):
         if cond():
             return True
+        now = time.monotonic()
+        if now - start >= budget:
+            break
+        if note and now - last_note >= 60:
+            last_note = now
+            note(max(0, int((budget - (now - start)) / 60 + 0.5)))
         if i < tries - 1:
             SLEEP(every)
     return False
@@ -264,19 +275,19 @@ def _ensure_backend(db, sf=None, svcs: list[dict] | None = None) -> str:
     else:
         url = _create_backend(db, name, sf)
     _log(db, "Backend jaga raha hun (free Render ko uthne mein ek minute lag sakta hai)...")
-    if not _wait(lambda: hosting.alive(url), 60, 10):
+    if not _wait(lambda: hosting.alive(url), 60, 10, note=lambda m: _log(db, f"Render ki pehli build abhi chal rahi hai... (lagbhag {m} minute aur intezaar)")):
         raise Step(f"Backend ({url}) /ping ka jawab nahi de raha. Render dashboard > us service > Logs dekho (build fail ya database address galat ho sakta hai), phir Start dobara dabao.")
     _log(db, "Backend jawab de raha hai.", "ok")
     _check_version(db, url)
     return url
 
 
-def remote_version(url: str, tries: int = 3) -> str:
+def remote_version(url: str, tries: int = 3, timeout: int = 20) -> str:
     """The version the Render server reports. A server that is still waking up or finishing its build can miss one answer, so ask a few times before
     deciding it is 'old' (v24.36: a single missed answer made Start push the same code again and wait 8 minutes for a second build)."""
     for i in range(max(1, tries)):
         try:
-            r = C.client().get(url.rstrip("/") + "/health", timeout=20)
+            r = C.client().get(url.rstrip("/") + "/health", timeout=timeout)
             v = str(r.json().get("version", "")) if r.status_code == 200 else ""
             if v:
                 return v
@@ -607,6 +618,9 @@ def _watch_products(db, backend: str, key: str) -> None:
     _log(db, "Abhi tak koi product website par nahi laga." + why + " Agent har 30 minute mein khud try karta hai. Render admin > Agents/Diagnostics mein wajah dikhegi; CJ key aur CJ stock check karo.", "warn")
 
 
+AUTO_DEPLOY_TRIES = 9
+
+
 def _push_code(db, sf, backend: str) -> None:
     """Send this computer's code to GitHub and wait until Render runs it. Raises Step/CliError/GitError when it cannot."""
     if not S.get(db, "host_repo", ""):
@@ -618,16 +632,18 @@ def _push_code(db, sf, backend: str) -> None:
     gitpush.publish(hostcli.github_token(), repo.rstrip("/").split("/")[-1])
     _warn_skipped(db)
     _log(db, "Code GitHub par pahunch gaya.", "ok")
-    if remote_version(backend) == VERSION:  # same version number, code differs: Render rebuilds in the background, the old one serves until it is ready
+    probe = lambda: remote_version(backend, tries=1, timeout=10) == VERSION  # noqa: E731  one quick look per round, the loop does the repeating
+    if probe():  # same version number, code differs: Render rebuilds in the background, the old one serves until it is ready
         S.set_value(db, "host_pushed_hash", gitpush.fingerprint())
         db.commit()
         _log(db, "Render naya build bana raha hai (2-4 minute). Tab tak purana server chalta rahega, phir apne aap badal jayega.", "ok")
         return
-    _log(db, "Render ke auto-deploy ka intezaar (3 minute tak)...")
-    if not _wait(lambda: remote_version(backend) == VERSION, 18, 10):
+    sid = S.get(db, "host_render_service", "")
+    logs = f" Build ki galti yahan dikhegi: https://dashboard.render.com/web/{sid}/logs" if sid else " Render dashboard > service > Logs mein build ki galti dekho."
+    _log(db, "Render ke auto-deploy ka intezaar (1.5 minute tak)...")  # on this setup Render's own auto-deploy never showed up (3 of 3 logs): do not sit 3 minutes
+    if not _wait(probe, AUTO_DEPLOY_TRIES, 10):
         _log(db, "Auto-deploy nahi dikha. Render ko seedha build karne bol raha hun...", "warn")
         _need_login(db, "render", sf)
-        sid = S.get(db, "host_render_service", "")
         if not sid:
             raise Step("Render service ka ID save nahi hai. Render dashboard mein 'Manual Deploy > Deploy latest commit' dabao.")
         try:
@@ -639,8 +655,9 @@ def _push_code(db, sf, backend: str) -> None:
                 db.commit()
                 raise Gone("Render service ab nahi hai (delete hui). Purani yaad hata di, nayi bana raha hun.")
             raise
-        if not _wait(lambda: remote_version(backend) == VERSION, 60, 10):
-            raise Step("Render par naya code abhi tak nahi chala. Render dashboard > service > Logs mein build ki galti dekho.")
+        _log(db, "Render ne build shuru kar diya. Free plan par 3-6 minute lagte hain; main har minute batata rahunga (10 minute tak ruk sakta hun).")
+        if not _wait(probe, 60, 10, note=lambda m: _log(db, f"Render ka build abhi chal raha hai... (lagbhag {m} minute aur intezaar)")):
+            raise Step("Render par naya code 10 minute mein nahi chala." + logs)
     S.set_value(db, "host_remote_version", VERSION)
     S.set_value(db, "host_pushed_hash", gitpush.fingerprint())
     db.commit()
