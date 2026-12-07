@@ -286,18 +286,29 @@ def create_app(cfg: Config | None = None, runtime: Runtime | None = None) -> Fas
         """Keep-alive target: no database, no work. A free pinger (GitHub Actions / UptimeRobot) calls this every ~10 minutes."""
         return Response("ok", media_type="text/plain", headers={"Cache-Control": "no-store"})
 
+    _schema_cache: dict = {"at": 0.0, "miss": None}
+
     @app.get("/health")
-    def health():
+    def health(schema: int = 0):
+        """Plain: DB answers + version (fast; used by Start and pingers). ?schema=1 also compares the database columns with this version's models
+        (slower on a remote database, so cached for 5 minutes). v24.34 ran that check on EVERY call and made /health time out on Neon (fixed v24.36)."""
         try:
             with database.session() as s:
                 s.execute(text("SELECT 1"))
         except Exception as e:
             return JSONResponse({"ok": False, "db": str(e)[:100]}, status_code=503)
-        try:
-            miss = database.schema_missing()
-        except Exception:
-            miss = None
-        return {"ok": True, "version": VERSION, "schema_ok": None if miss is None else not miss, "schema_missing": (miss or [])[:10]}
+        out = {"ok": True, "version": VERSION}
+        if schema:
+            import time as _t
+            if _t.time() - _schema_cache["at"] > 300:
+                try:
+                    _schema_cache["miss"] = database.schema_missing()
+                except Exception:
+                    _schema_cache["miss"] = None
+                _schema_cache["at"] = _t.time()
+            miss = _schema_cache["miss"]
+            out.update({"schema_ok": None if miss is None else not miss, "schema_missing": (miss or [])[:10]})
+        return out
 
     from .routers import diagnostics as diag_ui, host, keys as keys_ui, links as links_ui, platforms as platforms_ui, shop_api, support as support_ui, vpshost as vpshost_ui, mcpui, website, agents_ui, analytics, assistant, auth, email as email_ui, catalog, connect, feed, internal, ops, playbook, programs, earnings as earnings_ui, business as business_ui, pod as pod_ui, ebook as ebook_ui, ebook_api, browser as browser_ui, blog_api, traffic as traffic_ui, pnl as pnl_ui, video as video_ui, ads as ads_ui, strategy, ui, users, webhooks, coder as coder_ui
     app.include_router(auth.router)

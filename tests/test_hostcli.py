@@ -113,6 +113,9 @@ def handler(req: httpx.Request) -> httpx.Response:
         if W.get("status_404"):
             return httpx.Response(404)
         return httpx.Response(200, json=W.get("status", {"running": True, "products": 6, "listed": 4, "catalog_error": "", "version": VERSION}))
+    if p == "/internal/connection":
+        W["conn_post"] = json.loads(req.content)
+        return httpx.Response(200, json={"ok": True, "message": "Printful ready"})
     if p == "/internal/engine/start":
         W["remote_start"] = {"key": req.headers.get("x-internal-key"), "body": json.loads(req.content)}
         return httpx.Response(200, json={"ok": True})
@@ -629,7 +632,7 @@ def test_public_url_falls_back_to_the_address_render_provides(monkeypatch):
 
 
 def test_health_reports_the_version(client):
-    assert client.get("/health").json() == {"ok": True, "version": VERSION, "schema_ok": True, "schema_missing": []}
+    assert client.get("/health").json() == {"ok": True, "version": VERSION}
 
 
 def test_non_ascii_csrf_or_internal_key_is_denied_not_a_crash(client):
@@ -1365,3 +1368,94 @@ def test_auto_sync_puts_a_deleted_website_back(client):
         assert [r for r in ran if "vercel" in " ".join(r["cmd"]) and "deploy" in r["cmd"]]
     finally:
         launch.hosting.alive = real
+
+
+# ---- v24.36: /health must stay fast, version probe retries, banner only for real problems, POD connection to Render ------------
+def test_health_is_plain_and_fast_and_the_schema_check_only_runs_on_request(client, monkeypatch):
+    db = client.app.state.database
+    monkeypatch.setattr(db, "schema_missing", lambda: (_ for _ in ()).throw(AssertionError("schema check must not run on plain /health")))
+    assert client.get("/health").json() == {"ok": True, "version": VERSION}
+    monkeypatch.setattr(db, "schema_missing", lambda: ["orders.new_col"])
+    d = client.get("/health?schema=1").json()
+    assert d["schema_ok"] is False and d["schema_missing"] == ["orders.new_col"]
+    monkeypatch.setattr(db, "schema_missing", lambda: [])
+    assert client.get("/health?schema=1").json()["schema_missing"] == ["orders.new_col"]  # cached for a few minutes: not asked again on every call
+
+
+def test_schema_missing_uses_one_reflection_call(client, monkeypatch):
+    from sqlalchemy.engine import reflection
+    calls = {"table": 0, "multi": 0}
+    real_one, real_multi = reflection.Inspector.get_columns, reflection.Inspector.get_multi_columns
+    monkeypatch.setattr(reflection.Inspector, "get_columns", lambda self, *a, **k: (calls.__setitem__("table", calls["table"] + 1), real_one(self, *a, **k))[1])
+    monkeypatch.setattr(reflection.Inspector, "get_multi_columns", lambda self, *a, **k: (calls.__setitem__("multi", calls["multi"] + 1), real_multi(self, *a, **k))[1])
+    assert client.app.state.database.schema_missing() == []
+    assert calls["multi"] == 1
+
+
+def test_remote_version_asks_again_before_calling_the_server_old(monkeypatch):
+    seen = []
+    answers = [httpx.ReadTimeout("slow"), httpx.Response(200, json={"ok": True}), httpx.Response(200, json={"ok": True, "version": VERSION})]
+
+    class Fake:
+        def get(self, url, **kw):
+            a = answers.pop(0)
+            if isinstance(a, Exception):
+                raise a
+            return a
+    monkeypatch.setattr(launch.C, "client", lambda: Fake())
+    monkeypatch.setattr(launch, "SLEEP", lambda n: seen.append(n))
+    assert launch.remote_version("https://x.onrender.com") == VERSION and len(seen) == 2
+    answers[:] = [httpx.ReadTimeout("slow")] * 3
+    assert launch.remote_version("https://x.onrender.com") == ""
+
+
+def test_fresh_render_service_is_not_given_the_same_code_again(client):
+    tok = login(client)
+    prep(client, tok)
+    post(client, "/engine/start", tok, next="/")
+    assert raw(client, "host_pushed_hash") == gitpush.fingerprint()
+    assert not any("Update karta hun" in m or "purana hai (server" in m for _, m in state(client)[1])
+
+
+def test_banner_lists_real_problems_not_progress_notes(client):
+    login(client)
+    with client.app.state.database.SessionLocal() as db:
+        S.set_value(db, "launch_state", "ok")
+        S.set_value(db, "launch_log", json.dumps([["warn", "Auto-deploy nahi dikha. Render ko seedha build karne bol raha hun..."],
+                                                  ["warn", "GitHub token ko 'workflow' permission nahi, isliye keep-alive file upload nahi hui. Zaruri nahi."],
+                                                  ["warn", "Render par code purana hai (server v?, yahan v1). Pehle update karta hun..."],
+                                                  ["warn", "Render ka code update nahi ho paya, purane code ke saath Start kar raha hun: x"]]))
+        db.commit()
+        probs = launch.problems(db)
+    assert [p["msg"][:20] for p in probs] == ["Render ka code updat"]
+
+
+def test_pod_connection_is_sent_to_the_render_server_when_it_has_none(client, monkeypatch):
+    from app.models import Connection
+    from app.services import shopcfg as C
+    from app.secretbox import seal
+    login(client)
+    with client.app.state.database.SessionLocal() as db:
+        db.add(Connection(kind="supplier", type="pod_printful", name="Printful (POD)", config_json=json.dumps({"store_id": "99"}),
+                          secrets_enc=seal(C.SECRET_KEY, {"api_token": "tok-123"}), enabled=True))
+        db.commit()
+        W["status"] = {"running": True, "products": 0, "listed": 0, "catalog_error": "", "version": VERSION, "connection_types": ["cj_dropshipping"]}
+        launch._sync_connections(db, "https://cheaperdeals-api.onrender.com", "k" * 30)
+    assert W["conn_post"]["type"] == "pod_printful" and W["conn_post"]["secrets"] == {"api_token": "tok-123"} and W["conn_post"]["config"] == {"store_id": "99"}
+    W.pop("conn_post")
+    W["status"]["connection_types"] = ["pod_printful"]  # already there: nothing is sent again
+    with client.app.state.database.SessionLocal() as db:
+        launch._sync_connections(db, "https://cheaperdeals-api.onrender.com", "k" * 30)
+    assert "conn_post" not in W
+
+
+def test_internal_connection_endpoint_only_takes_pod_types_and_never_overwrites(client, monkeypatch):
+    key = client.app.state.cfg.internal_api_key
+    monkeypatch.setattr("app.connectors.manager.ConnectorManager.test", lambda self, db, conn: (True, "ready"))
+    h = {"X-Internal-Key": key}
+    body = {"type": "pod_printful", "name": "Printful (POD)", "config": {"store_id": "9"}, "secrets": {"api_token": "t"}}
+    assert client.post("/internal/connection", json=body).status_code == 401
+    assert client.post("/internal/connection", json={**body, "type": "cj_dropshipping"}, headers=h).json()["ok"] is False
+    assert client.post("/internal/connection", json=body, headers=h).json()["ok"] is True
+    assert client.post("/internal/connection", json={**body, "secrets": {"api_token": "other"}}, headers=h).json()["message"] == "already there"
+    assert "pod_printful" in client.get("/internal/engine/status", headers=h).json()["connection_types"]

@@ -69,6 +69,9 @@ def _scrub(db, text: str) -> str:
     return diag.redact(text)
 
 
+REAL_WARN = ("nahi ho paya", "fail", "rukawat", "mana kiya", "nahi pahunch", "nahi de raha", "login nahi", "abhi tak koi product", "nahi mila", "galat", "expire", "access nahi")
+
+
 def problems(db) -> list[dict]:
     """Everything that is wrong right now, for the banner at the top of the Start page (v24.33): warnings/errors of the last Start, connections whose
     test failed (e.g. Printful without a Store) and checks that block Start. Each has a plain-words fix when one is known."""
@@ -85,7 +88,7 @@ def problems(db) -> list[dict]:
         out.append({"level": level, "title": title, "msg": msg, "fix": h["fix"] if h else "", "hint_title": h["title"] if h else ""})
 
     for lv, m in log_of(db):
-        if lv in ("error", "warn"):
+        if lv == "error" or (lv == "warn" and any(w in m.lower() for w in REAL_WARN)):  # progress notes ("update karta hun", "build karne bol raha hun") are not problems
             add("error" if lv == "error" else "warn", "Start", m)
     try:
         pre = json.loads(S.get(db, "host_preflight", "") or "{}")
@@ -268,12 +271,20 @@ def _ensure_backend(db, sf=None, svcs: list[dict] | None = None) -> str:
     return url
 
 
-def remote_version(url: str) -> str:
-    try:
-        r = C.client().get(url.rstrip("/") + "/health", timeout=15)
-        return str(r.json().get("version", "")) if r.status_code == 200 else ""
-    except (httpx.HTTPError, ValueError, AttributeError):
-        return ""
+def remote_version(url: str, tries: int = 3) -> str:
+    """The version the Render server reports. A server that is still waking up or finishing its build can miss one answer, so ask a few times before
+    deciding it is 'old' (v24.36: a single missed answer made Start push the same code again and wait 8 minutes for a second build)."""
+    for i in range(max(1, tries)):
+        try:
+            r = C.client().get(url.rstrip("/") + "/health", timeout=20)
+            v = str(r.json().get("version", "")) if r.status_code == 200 else ""
+            if v:
+                return v
+        except (httpx.HTTPError, ValueError, AttributeError):
+            pass
+        if i < tries - 1:
+            SLEEP(5)
+    return ""
 
 
 def _check_version(db, url: str) -> None:
@@ -403,7 +414,7 @@ def final_report(db, backend: str, site: str) -> None:
     parts.append(f"Render: v{rv}" + ("" if rv == VERSION else f" (yahan v{VERSION}: build chal raha hoga)"))
     ok &= rv == VERSION
     try:
-        d = C.client().get(backend.rstrip("/") + "/health", timeout=20).json()
+        d = C.client().get(backend.rstrip("/") + "/health?schema=1", timeout=60).json()
     except (httpx.HTTPError, ValueError):
         d = {}
     neon = {True: "theek", False: "columns kam"}.get(d.get("schema_ok"), "check nahi hua")
@@ -442,6 +453,7 @@ def _create_backend(db, name: str, sf=None) -> str:
     except gitpush.GitError as e:
         raise Step(str(e))
     S.set_value(db, "host_repo", repo)
+    S.set_value(db, "host_pushed_hash", gitpush.fingerprint())  # Render is about to build exactly this: no second push right after (v24.36)
     db.commit()
     _log(db, f"Code yahan hai: {repo}", "ok")
     try:
@@ -525,6 +537,35 @@ def _sync_cj_key(db, backend: str, key: str) -> None:
         _log(db, "Render server ko CJ key bhejne ki koshish fail hui; Start dobara dabao.", "warn")
 
 
+def _sync_connections(db, backend: str, key: str) -> None:
+    """The Render server has its OWN database, so a Printful/Printify (POD) connection made on this computer does not exist there and the POD agents would
+    have nothing to print with. Send each missing one over the private Start channel (it is re-sealed there with the server's own key) (v24.36)."""
+    from ..models import Connection
+    from ..secretbox import unseal
+    rows = db.query(Connection).filter(Connection.enabled.is_(True), Connection.type.in_(("pod_printful", "pod_printify"))).all()
+    if not rows:
+        return
+    try:
+        st = C.client().get(backend.rstrip("/") + "/internal/engine/status", headers={"X-Internal-Key": key}, timeout=20)
+        have = set(st.json().get("connection_types") or []) if st.status_code == 200 else None
+    except (httpx.HTTPError, ValueError):
+        return
+    if have is None:
+        return
+    for c in rows:
+        if c.type in have:
+            continue
+        try:
+            sec = unseal(C.SECRET_KEY, c.secrets_enc) if c.secrets_enc else {}
+            r = C.client().post(backend.rstrip("/") + "/internal/connection", headers={"X-Internal-Key": key}, timeout=60,
+                                json={"type": c.type, "name": c.name, "config": json.loads(c.config_json or "{}"), "secrets": sec})
+            ok = r.status_code == 200 and r.json().get("ok")
+            _log(db, f"{c.name}: Render server par bhej diya, wahan test: " + (str(r.json().get("message", ""))[:120] if r.status_code == 200 else f"jawab {r.status_code} (purana server?)"),
+                 "ok" if ok else "warn")
+        except (httpx.HTTPError, ValueError):
+            _log(db, f"{c.name} ko Render server par bhejne ki koshish fail hui; Start dobara dabao.", "warn")
+
+
 def _watch_products(db, backend: str, key: str) -> None:
     """Start made the Render agents run at once (the Catalog agent imports from CJ and lists on the website). Look, for a few minutes, whether products
     really arrive and say so; never fails Start (the agent keeps trying every 30 minutes)."""
@@ -536,6 +577,7 @@ def _watch_products(db, backend: str, key: str) -> None:
     _log(db, "Catalog agent CJ se products la raha hai, dekh raha hun aaye ya nahi (3 minute tak)...")
     last = None
     _sync_cj_key(db, backend, key)
+    _sync_connections(db, backend, key)
     for i in range(18):
         try:
             r = C.client().get(backend.rstrip("/") + "/internal/engine/status", headers={"X-Internal-Key": key}, timeout=20)
@@ -634,7 +676,7 @@ def _neon_check(db, backend: str) -> None:
     """After the code is on Render: its /health says whether the Neon database matches this version (the server adds new columns by itself at start-up; it never
     drops or deletes anything). So 'new first, old removed' holds for code (GitHub tree replaced, Render swaps after the build) and the database only grows."""
     try:
-        r = C.client().get(backend.rstrip("/") + "/health", timeout=20)
+        r = C.client().get(backend.rstrip("/") + "/health?schema=1", timeout=60)
         d = r.json() if r.status_code == 200 else {}
     except (httpx.HTTPError, ValueError):
         return

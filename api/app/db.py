@@ -111,17 +111,19 @@ class Database:
                     c.execute(text(ddl))
 
     def schema_missing(self) -> list[str]:
-        """Columns this version's models have but the database lacks (empty = database matches the code). Look only."""
+        """Columns this version's models have but the database lacks (empty = database matches the code). Look only.
+        One reflection call for all tables (v24.36): asking table by table took longer than 15 s against a remote Neon database."""
         from sqlalchemy import inspect
 
         insp = inspect(self.engine)
+        have = insp.get_multi_columns()  # {(schema, table): [columns]}
+        by_name = {t: {c["name"] for c in cols} for (_, t), cols in have.items()}
         out = []
         for table in Base.metadata.sorted_tables:
-            if not insp.has_table(table.name):
+            if table.name not in by_name:
                 out.append(table.name)
                 continue
-            have = {c["name"] for c in insp.get_columns(table.name)}
-            out += [f"{table.name}.{c.name}" for c in table.columns if c.name not in have]
+            out += [f"{table.name}.{c.name}" for c in table.columns if c.name not in by_name[table.name]]
         return out
 
     def drop_all(self) -> None:  # tests only

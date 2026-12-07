@@ -204,7 +204,7 @@ def test_internal_jobs_need_key(client):
 
 
 def test_health_is_public(client):
-    assert client.get("/health").json() == {"ok": True, "version": VERSION, "schema_ok": True, "schema_missing": []}
+    assert client.get("/health").json() == {"ok": True, "version": VERSION}
 
 
 def test_security_headers_on_every_response(client):

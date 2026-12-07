@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from ..models import Connection
 from ..security import require_internal_key
 from ..services.job_runner import run_job
 from ..services.alerts import raise_alert
@@ -134,7 +135,7 @@ def engine_status(request: Request, db: Session = Depends(get_db)):
         pass
     return {"running": engine.running(db), "dry_run": S.get_bool(db, "dry_run"), "products": db.query(Product).count(), "listed": c["listed"],
             "catalog_error": (err.message[:160] if err and c["listed"] == 0 else ""), "catalog_last": (last.message[:160] if last else ""),
-            "cj_key": cj_key, "version": VERSION}
+            "cj_key": cj_key, "connection_types": [t for (t,) in db.query(Connection.type).filter(Connection.enabled.is_(True)).distinct()], "version": VERSION}
 
 
 class CjKeyIn(BaseModel):
@@ -163,3 +164,26 @@ def backup_json(request: Request):
     if len(data) > ops.MAX_EXPORT_BYTES:
         return Response(status_code=413)
     return Response(content=data, media_type="application/gzip")
+
+
+class ConnIn(BaseModel):
+    type: str
+    name: str
+    config: dict = {}
+    secrets: dict = {}
+
+
+@router.post("/connection")
+def add_connection(body: ConnIn, request: Request, db: Session = Depends(get_db)):
+    """Only the POD suppliers the launcher knows (printful/printify): create the connection here with THIS server's own key and test it. No overwrite of an existing one."""
+    if body.type not in ("pod_printful", "pod_printify"):
+        return {"ok": False, "message": "type not allowed"}
+    m = request.app.state.connectors
+    if db.query(Connection).filter(Connection.type == body.type).first():
+        return {"ok": True, "message": "already there"}
+    if m.type(body.type) is None:
+        return {"ok": False, "message": "type not installed here"}
+    conn = m.save(db, conn=None, kind="supplier", type_key=body.type, name=body.name, cfg={k: str(v) for k, v in body.config.items()}, sec={k: str(v) for k, v in body.secrets.items()})
+    ok, msg = m.test(db, conn)
+    db.commit()
+    return {"ok": ok, "message": msg[:200]}
