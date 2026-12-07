@@ -1496,3 +1496,48 @@ def test_slow_render_build_ends_with_a_link_to_its_logs_not_a_hang(client, monke
     st, lg, _ = state(client)
     assert st == "error" and any("dashboard.render.com/web/srv-1/logs" in m for _, m in lg)
     assert any("auto-deploy ka intezaar (1.5 minute" in m for _, m in lg) and any("build shuru kar diya" in m for _, m in lg)
+
+
+# ---- v24.38: POD-only must not need or wait for CJ -------------------------------------------------------------------------
+def _biz(client, tok, dropship, pod):
+    prep(client, tok)
+    with client.app.state.database.SessionLocal() as db:
+        S.set_value(db, "biz_dropship_on", "true" if dropship else "false")
+        S.set_value(db, "biz_pod_on", "true" if pod else "false")
+        S.set_value(db, "host_env_cj_enc", "")  # no CJ key saved
+        db.commit()
+
+
+def test_pod_only_start_does_not_ask_for_cj_key(client, monkeypatch):
+    tok = login(client)
+    _biz(client, tok, False, True)
+    with client.app.state.database.SessionLocal() as db:
+        try:
+            launch._create_backend(db, "x")
+        except launch.Step as e:
+            assert "CJ API key" not in str(e)
+        except BaseException:
+            pass  # later steps (GitHub/Neon) are not what this test is about
+
+
+def test_dropship_still_needs_cj_key(client):
+    tok = login(client)
+    _biz(client, tok, True, False)
+    with client.app.state.database.SessionLocal() as db:
+        try:
+            launch._create_backend(db, "x")
+            raise AssertionError("should have asked for the CJ key")
+        except launch.Step as e:
+            assert "CJ API key" in str(e)
+
+
+def test_pod_only_watch_skips_cj_wait_and_syncs_connection(client, monkeypatch):
+    tok = login(client)
+    _biz(client, tok, False, True)
+    called = []
+    monkeypatch.setattr(launch, "_sync_connections", lambda *a: called.append(1))
+    monkeypatch.setattr(launch, "_sync_cj_key", lambda *a: (_ for _ in ()).throw(AssertionError("CJ key must not be synced for POD-only")))
+    with client.app.state.database.SessionLocal() as db:
+        launch._watch_products(db, "https://x.onrender.com", "k")
+        logs = [m for _, m in json.loads(S.get(db, "host_log", "[]") or "[]")] if False else []
+    assert called == [1]

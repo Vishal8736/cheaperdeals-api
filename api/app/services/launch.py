@@ -441,7 +441,7 @@ def _create_backend(db, name: str, sf=None) -> str:
     _log(db, f"Render par '{name}' nahi mili. Nayi bana raha hun.", "warn")
     from . import mode as MODE
     cj = C.read_secret(db, "host_env_cj_enc")
-    if not cj and not MODE.is_affiliate(db):  # affiliate business needs no CJ key at all
+    if not cj and MODE.is_on(db, "dropship"):  # only the dropship business needs CJ; affiliate and POD-only do not (v24.38)
         raise Step("CJ API key pehle API Keys page par daalo (Render par bane server ko wahi chahiye).")
     _verify_saved(db, sf)
     # database: Neon (free), created through its CLI; the address is saved sealed so this happens once
@@ -581,6 +581,11 @@ def _watch_products(db, backend: str, key: str) -> None:
     """Start made the Render agents run at once (the Catalog agent imports from CJ and lists on the website). Look, for a few minutes, whether products
     really arrive and say so; never fails Start (the agent keeps trying every 30 minutes)."""
     from . import mode as MODE
+    if not MODE.is_on(db, "dropship") and MODE.is_on(db, "pod"):
+        _sync_connections(db, backend, key)
+        _log(db, "POD mode: CJ ki zaroorat nahi, Printful/Printify se kaam hota hai. Printful connection Render ko bhej diya (agar pehle se nahi tha). "
+                 "Render server ka apna database hai, isliye uske admin se POD products banao ya import karo.", "info")
+        return
     if MODE.is_affiliate(db):
         _log(db, "Affiliate mode: Render par Affiliate agent har ghante products aur earnings laata hai. Render server ka apna database hai, isliye wahan bhi "
                  "(uske admin ke Programs page par) apne program jodo aur 'Abhi import karo' dabao.", "info")
@@ -838,7 +843,9 @@ def preflight(db) -> list[dict]:
         items.append({"name": name, "ok": ok, "detail": detail, "fix": fix})
     from . import mode as MODE
     cj = bool(C.read_secret(db, "host_env_cj_enc"))
-    if MODE.is_affiliate(db):
+    if not MODE.is_on(db, "dropship") and not MODE.is_affiliate(db):
+        add("CJ API key", None, "POD mode mein zaroori nahi" + (" (save hai)" if cj else ""))
+    elif MODE.is_affiliate(db):
         add("CJ API key", None, "affiliate mode mein zaroori nahi" + (" (save hai)" if cj else ""))
         from ..models import Connection
         progs = db.query(Connection).filter(Connection.kind == "affiliate", Connection.enabled.is_(True)).count()

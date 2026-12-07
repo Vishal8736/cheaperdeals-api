@@ -510,3 +510,9 @@ Request (verbatim): "Render ke auto-deploy ka intezaar (3 minute tak)... ye wala
 - Root cause: `_wait(cond, tries, every)` counted tries, not time; each check (`remote_version`, now with retries) could itself take 60-80 s on a waking free Render server, so "3 minute" became 20+ minutes and the user saw no progress.
 - Fix: `_wait` is bounded by wall-clock (tries*every), reports progress about once a minute; probe is a single 10 s try; auto-deploy wait 1.5 min, then Start asks Render to build directly (`render_deploy`), waits up to 10 min with per-minute notes, and ends with a link to Render logs instead of hanging.
 - Honest limits: Render free first build still takes 3-6 min; cannot be verified here against a real Render account. POD products must be created/imported on Render's own (empty) database.
+
+## v24.38 — POD-only Start CJ nahi maangta
+Request (verbatim): "ak baat batao pod wale framework me cj ka use kyu kar raha hai jab ki printful par kaam karna chahiye na" -> "ha bana do"
+- Cause: Start used `not is_affiliate()` (= dropship OR pod on) to decide "needs CJ", so POD-only asked for a CJ key and waited for CJ products.
+- Fix: CJ key required only when the dropship business is on; POD-only skips the CJ wait, syncs the Printful/Printify connection to Render and tells the user to create POD products on Render's admin. Preflight shows "POD mode mein zaroori nahi".
+- Limit: cannot verify against a real Render/Printful account here.
