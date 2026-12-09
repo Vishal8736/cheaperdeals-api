@@ -29,7 +29,7 @@
   <div class="panel-b grid gap-2 text-sm">
     <p>Render ka free server 15 minute kisi ne na khola to so jata hai. <b>Ping</b> = us par ek chhota request (<code>{{ backend }}/ping</code>, database nahi chhuta, bahut halka). Har 10 minute ping karne se wo jaga rehta hai.</p>
     <ul class="list-disc pl-5 grid gap-1"><li>Server jaagte waqt <b>khud ko ping</b> karta hai: {{ 'ON' if self_ping else 'OFF (sirf https wale public server par chalta hai)' }}.</li>
-      <li>Soye hue server ko koi andar se nahi jaga sakta, isliye ek <b>bahar wala pinger</b> bhi lagao (free): GitHub Actions (repo mein <code>.github/workflows/keepalive.yml</code>, Variable <code>BACKEND_URL</code>) ya UptimeRobot (HTTP monitor, 5 min).</li></ul>
+      <li>Soye hue server ko koi andar se nahi jaga sakta, isliye ek <b>bahar wala pinger</b> bhi lagao (free): GitHub Actions (repo mein <code>.github/workflows/keepalive.yml</code>, Variable <code>BACKEND_URL</code> zaroori nahi) ya UptimeRobot (HTTP monitor, 5 min).</li></ul>
     <form method="post" action="/keys/ping">{{ csrf() }}<button class="btn btn-accent btn-sm">Abhi ping karke test karo</button></form>
     <details><summary class="cursor-pointer"><b>Chhota example (ye poora function hai)</b></summary>
 <pre class="text-xs p-3 mt-2 overflow-x-auto" style="background:#F3F4F0;border-radius:8px">import httpx, time

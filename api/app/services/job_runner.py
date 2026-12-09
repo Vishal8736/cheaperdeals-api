@@ -162,6 +162,11 @@ def run_job(db: Session, rt, job: str, trigger: str = "scheduler") -> dict:
             run.done(int(bool(res.get("pinged"))), "Heartbeat sent" if res.get("pinged") else "Heartbeat off")
         elif job == "maintenance":
             res = OPS.maintenance(db, rt, rt.cfg)
+            try:  # v24.39: the hourly "what did every framework do" lines in the log
+                from . import activity as ACT
+                ACT.log_digest(db)
+            except Exception:
+                log.exception("activity digest failed")
             n = int(res["report"]) + int(bool(res["backup"]))
             run.done(n, ("Daily report sent. " if res["report"] else "") + (f"Backup {res['backup']}." if res["backup"] else ""))
         elif job == "reconcile":

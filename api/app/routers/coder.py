@@ -16,7 +16,7 @@ model: it is exactly as powerful as the owner's own terminal on this same comput
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from sqlalchemy.orm import Session
 
 from ..models import CodeSuggestion
@@ -52,6 +52,7 @@ def coder_page(request: Request, tab: str = "ide", db: Session = Depends(get_db)
     chat_history = CODER.recent_chat_changes(db) if tab == "ide" else []
     return page(request, db, "coder.html", tab=tab, ai=c, ai_on=AI.configured(db), models=models, chosen=chosen,
                 skills=CODER.SKILLS, chosen_skill=chosen_skill, agents_list=agents_list, suggestions=_rows(db),
+                stats=CODER.stats(db) if tab == "review" else {}, diff_lines=CODER.diff_lines,
                 last_test_ok=S.get(db, "coder_last_test_ok", ""), last_test_at=S.get(db, "coder_last_test_at", ""),
                 ide_tree=IDE.tree() if tab == "ide" else {}, pending_by_file=pending_by_file, chat_history=chat_history)
 
@@ -305,6 +306,33 @@ def coder_accept_all(request: Request, db: Session = Depends(get_db), agent: str
     flash(request, "ok" if res["failed"] == 0 else "warn",
           f"{res['applied']} suggestion(s) likh di, {res['failed']} fail hui. Test: {res['test_summary'] or 'chalaya nahi'}")
     return back("/coder?tab=review")
+
+
+@router.post("/coder/undo/{sid}", dependencies=[Depends(verify_csrf)])
+def coder_undo(sid: int, request: Request, db: Session = Depends(get_db)):
+    res = CODER.undo(db, request.app.state.cfg, sid)
+    flash(request, "ok" if res["ok"] else "error", ("Wapas kar diya. Test: " + (res.get("test_summary") or "chalaya nahi")) if res["ok"] else res["error"])
+    return back("/coder?tab=review")
+
+
+@router.post("/coder/bulk", dependencies=[Depends(verify_csrf)])
+def coder_bulk(request: Request, db: Session = Depends(get_db), action: str = Form("accept"), ids: list[int] = Form([])):
+    """Accept or reject only the suggestions ticked on the Review tab."""
+    res = CODER.bulk(db, request.app.state.cfg, ids, "reject" if action == "reject" else "accept")
+    if not res["ok"]:
+        flash(request, "error", res["error"])
+    elif action == "reject":
+        flash(request, "ok", f"{res['done']} suggestion reject kar di, kuch badla nahi.")
+    else:
+        flash(request, "ok" if not res["failed"] else "warn", f"{res['done']} suggestion likh di, {res['failed']} fail hui. Test: {res['test_summary'] or 'chalaya nahi'}")
+    return back("/coder?tab=review")
+
+
+@router.get("/coder/export")
+def coder_export(status: str = "", db: Session = Depends(get_db)):
+    """All suggestions as a Markdown report to download / hand to any AI."""
+    text = CODER.export_markdown(db, status if status in ("pending", "applied", "rejected", "failed", "undone", "note", "reverted") else "")
+    return Response(text, media_type="text/markdown; charset=utf-8", headers={"Content-Disposition": 'attachment; filename="coder-suggestions.md"', "Cache-Control": "no-store"})
 
 
 @router.post("/coder/push-live", dependencies=[Depends(verify_csrf)])

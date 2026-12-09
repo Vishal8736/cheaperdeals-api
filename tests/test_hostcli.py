@@ -1541,3 +1541,14 @@ def test_pod_only_watch_skips_cj_wait_and_syncs_connection(client, monkeypatch):
         launch._watch_products(db, "https://x.onrender.com", "k")
         logs = [m for _, m in json.loads(S.get(db, "host_log", "[]") or "[]")] if False else []
     assert called == [1]
+
+
+# ---- v24.41: GitHub "Run failed: keepalive" emails ------------------------------------------------------------------------
+def test_keepalive_workflow_needs_no_manual_variable_and_never_fails_on_a_slow_server():
+    import re
+    from pathlib import Path
+    wf = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "keepalive.yml").read_text(encoding="utf-8")
+    assert "exit 1" not in wf  # the old version died in 2 s whenever BACKEND_URL was not set
+    assert "${REPO#*/}.onrender.com" in wf and "vars.BACKEND_URL" in wf  # variable optional, repo-name fallback
+    assert "::warning::" in wf and "--retry-all-errors" in wf
+    assert re.search(r'cron: "\*/10 \* \* \* \*"', wf)

@@ -26,7 +26,7 @@ from ..db import utcnow
 from ..models import DiagEvent
 
 LEVELS = {"DEBUG": 10, "INFO": 20, "WARNING": 30, "ERROR": 40, "CRITICAL": 50}
-CATEGORIES = ("web", "cli", "launch", "engine", "supplier", "payment", "email", "scheduler", "security", "app")
+CATEGORIES = ("web", "cli", "launch", "engine", "supplier", "payment", "email", "scheduler", "security", "activity", "app")
 MAX_MSG, MAX_TRACE = 2000, 6000
 KEEP_DAYS, KEEP_ROWS = 14, 20000
 OWN_LOGGERS = ("cheapedeal", "app", "uvicorn", "tests")
@@ -475,6 +475,14 @@ def report_text(db, cfg=None, hours=24) -> str:
     L.append("== HEALTH ==")
     for h in health_checks(db, cfg):
         L.append(f"[{'OK ' if h['ok'] else ('?? ' if h['ok'] is None else 'BAD')}] {h['name']}: {h['detail']}")
+    try:
+        from . import activity
+        L += ["", activity.report(db, hours, events=25)]
+        rem = launch.remote_activity(db, hours)
+        if rem:
+            L += ["", "===== RENDER SERVER (uska apna database) =====", rem]
+    except Exception as e:  # the journal must never break the report
+        L += ["", f"(kaam ka hisaab nahi bana paya: {type(e).__name__})"]
     L += ["", "== HOSTING (Start) LOG =="]
     for lv, msg in launch.log_of(db):
         L.append(f"[{lv}] {msg}")

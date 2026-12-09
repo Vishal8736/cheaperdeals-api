@@ -623,6 +623,119 @@ def accept_all(db: Session, cfg, agent_key: str = "") -> dict:
     return {"ok": True, "applied": applied, "failed": failed, "test_summary": t["summary"]}
 
 
+# ---- v24.40: the Review workbench (overview numbers, readable diff, undo, bulk actions, export) --------------------------
+def stats(db: Session) -> dict:
+    """Numbers for the overview cards: how many suggestions per status/skill/agent, applied today, last test and last push."""
+    from sqlalchemy import func
+    by_status = {k: int(v) for k, v in db.query(CodeSuggestion.status, func.count()).group_by(CodeSuggestion.status).all()}
+    by_skill = {k: int(v) for k, v in db.query(CodeSuggestion.skill, func.count()).group_by(CodeSuggestion.skill).all()}
+    by_agent = {k: int(v) for k, v in db.query(CodeSuggestion.agent, func.count()).filter(CodeSuggestion.status == "pending").group_by(CodeSuggestion.agent).all()}
+    day = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    today = db.query(func.count(CodeSuggestion.id)).filter(CodeSuggestion.applied_at >= day, CodeSuggestion.status == "applied").scalar() or 0
+    total = sum(by_status.values())
+    decided = by_status.get("applied", 0) + by_status.get("rejected", 0) + by_status.get("undone", 0) + by_status.get("failed", 0)
+    return {"total": total, "by_status": by_status, "by_skill": by_skill, "pending_by_agent": by_agent, "applied_today": int(today),
+            "accept_rate": round(100 * by_status.get("applied", 0) / decided) if decided else None,
+            "last_test_ok": S.get(db, "coder_last_test_ok", ""), "last_test_at": S.get(db, "coder_last_test_at", "")}
+
+
+def diff_lines(find_text: str, replace_text: str, context: int = 3) -> list[tuple[str, str]]:
+    """Unified diff as [(kind, text)] with kind in '+', '-', ' ', '@' - rendered (escaped) as a coloured diff on the Review tab."""
+    import difflib
+    a, b = (find_text or "").splitlines(), (replace_text or "").splitlines()
+    out: list[tuple[str, str]] = []
+    for ln in difflib.unified_diff(a, b, lineterm="", n=context):
+        if ln.startswith(("---", "+++")):
+            continue
+        out.append(("@", ln) if ln.startswith("@@") else (ln[0], ln[1:]))
+    return out
+
+
+def undo(db: Session, cfg, suggestion_id: int, run_test: bool = True) -> dict:
+    """Takes an APPLIED suggestion back out of the file. Same careful rule as applying: the new text must still be in the
+    file exactly once (if the file changed since, it refuses instead of guessing). A backup is taken first."""
+    s = db.get(CodeSuggestion, suggestion_id)
+    if not s or s.status != "applied":
+        return {"ok": False, "error": "Sirf 'Ho gaya' (applied) suggestion hi wapas ho sakti hai."}
+    if not s.replace_text:
+        return {"ok": False, "error": "Is fix ne code hata diya tha, isliye wapas rakhne ki jagah pakki nahi. Backup (Settings > Backup) se wapas lo."}
+    if not codeaccess.allowed(s.file):
+        return {"ok": False, "error": "Ye file allowed list mein nahi hai."}
+    path = codeaccess.ROOT / s.file
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return {"ok": False, "error": "File padh nahi paya (mil nahi rahi)."}
+    n = text.count(s.replace_text)
+    if n != 1:
+        return {"ok": False, "error": "File badal chuki hai: ye fix ab file mein ek jagah saaf nahi milta, isliye wapas nahi kiya." if n == 0
+                else "Ye code file mein ek se zyada jagah hai, safety ke liye wapas nahi kiya."}
+    OPS.backup_now(cfg)
+    try:
+        path.write_text(text.replace(s.replace_text, s.find_text, 1), encoding="utf-8")
+    except OSError as e:
+        return {"ok": False, "error": f"File likh nahi paya: {e}"}
+    s.status = "undone"
+    s.result = "Wapas kar diya (undo): purana code file mein laut aaya."
+    if run_test:
+        t = run_tests()
+        s.test_summary = t["summary"]
+        S.set_value(db, "coder_last_test_ok", "true" if t["ok"] else "false")
+        S.set_value(db, "coder_last_test_at", utcnow().isoformat())
+    db.commit()
+    return {"ok": True, "error": "", "test_summary": s.test_summary}
+
+
+def bulk(db: Session, cfg, ids: list[int], action: str) -> dict:
+    """Accept or reject exactly the chosen pending suggestions. Accept = ONE backup, apply each, ONE test run (like accept_all)."""
+    rows = [s for s in db.query(CodeSuggestion).filter(CodeSuggestion.id.in_(ids or [0]), CodeSuggestion.status == "pending").order_by(CodeSuggestion.id).all()]
+    if not rows:
+        return {"ok": False, "done": 0, "failed": 0, "test_summary": "", "error": "Koi pending suggestion chuni nahi gayi."}
+    if action == "reject":
+        for s in rows:
+            s.status, s.result = "rejected", "Reject kiya gaya, kuch badla nahi."
+        db.commit()
+        return {"ok": True, "done": len(rows), "failed": 0, "test_summary": "", "error": ""}
+    OPS.backup_now(cfg)
+    done = failed = 0
+    for s in rows:
+        ok, msg = _apply_file(s)
+        s.status, s.result, s.applied_at = ("applied" if ok else "failed"), msg, utcnow()
+        done += ok
+        failed += not ok
+    db.commit()
+    summary = ""
+    if done:
+        t = run_tests()
+        summary = t["summary"]
+        for s in rows:
+            if s.status == "applied":
+                s.test_summary = summary
+        S.set_value(db, "coder_last_test_ok", "true" if t["ok"] else "false")
+        S.set_value(db, "coder_last_test_at", utcnow().isoformat())
+        db.commit()
+    return {"ok": True, "done": done, "failed": failed, "test_summary": summary, "error": ""}
+
+
+def export_markdown(db: Session, status: str = "") -> str:
+    """Every suggestion (optionally one status) as a Markdown report - readable by a person or any other AI."""
+    q = db.query(CodeSuggestion).order_by(CodeSuggestion.id.desc())
+    if status:
+        q = q.filter(CodeSuggestion.status == status)
+    rows = q.limit(500).all()
+    st = stats(db)
+    L = [f"# AI Coder Agents - suggestions ({utcnow():%Y-%m-%d %H:%M} UTC)", "",
+         "Status: " + ", ".join(f"{k}={v}" for k, v in sorted(st["by_status"].items())) + f" | pichla test: {st['last_test_ok'] or 'chalaya nahi'}", ""]
+    for s in rows:
+        label = CUSTOM_LABEL if s.skill == "custom" else SKILLS.get(s.skill, {}).get("label", s.skill)
+        L += [f"## #{s.id} [{s.status}] {A.AGENTS.get(s.agent, {}).get('name', s.agent)} - {label}", f"File: `{s.file or '(sirf jaankari)'}`  |  Model: {s.model}  |  {s.created_at:%Y-%m-%d %H:%M}", "", s.why.strip(), ""]
+        if s.find_text or s.replace_text:
+            L += ["```diff"] + [(t if k == "@" else k + t) for k, t in diff_lines(s.find_text, s.replace_text)] + ["```", ""]
+        if s.result:
+            L += [f"Result: {s.result}" + (f" | Test: {s.test_summary}" if s.test_summary else ""), ""]
+    return "\n".join(L)
+
+
 # ---- the one explicit, separate, riskier step: push accepted code to GitHub + Render --------
 def push_live(db: Session, confirm_despite_failing_tests: bool = False) -> dict:
     """Pushes the WHOLE current project (not just the AI's changes) to GitHub, the same mechanism 'Update on Start'

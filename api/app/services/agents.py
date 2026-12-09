@@ -55,6 +55,11 @@ def _write_events(bind, rows: list[tuple]) -> None:
         with Session(bind=bind) as s:
             for agent, level, message, order_id in rows:
                 s.add(AgentEvent(agent=agent, level=level, message=message[:500], order_id=order_id))
+                try:  # v24.39: every agent action is also in the log file
+                    from .activity import mirror_event
+                    mirror_event(agent, level, message, order_id)
+                except Exception:
+                    pass
             s.commit()
     except Exception:  # monitoring must never break real work
         log.exception("could not write agent events")

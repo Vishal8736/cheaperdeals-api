@@ -138,6 +138,14 @@ def engine_status(request: Request, db: Session = Depends(get_db)):
             "cj_key": cj_key, "connection_types": [t for (t,) in db.query(Connection.type).filter(Connection.enabled.is_(True)).distinct()], "version": VERSION}
 
 
+@router.get("/activity")
+def activity_text(hours: int = 24, db: Session = Depends(get_db)):
+    """This server's activity journal (v24.39): the local app shows it next to its own, because Render has a separate database."""
+    from ..services import activity
+    from ..services.diag import redact
+    return {"text": redact(activity.report(db, max(1, min(int(hours), 168)), events=25))}
+
+
 class CjKeyIn(BaseModel):
     key: str
 

@@ -3,7 +3,7 @@
 {% block title %}AI Coder Agents - AIO Autonomous Business Framework{% endblock %}
 {% block livemode %}off{% endblock %}
 {% block content %}
-{% set status_label = {'pending': 'Faisla baaki', 'applied': 'Ho gaya', 'rejected': 'Reject kiya', 'failed': 'Fail hua', 'note': 'Jaankari', 'reverted': 'Wapas kar diya (test fail)'} %}
+{% set status_label = {'pending': 'Faisla baaki', 'applied': 'Ho gaya', 'rejected': 'Reject kiya', 'failed': 'Fail hua', 'note': 'Jaankari', 'reverted': 'Wapas kar diya (test fail)', 'undone': 'Undo kiya'} %}
 <link rel="stylesheet" href="/static/codemirror/lib/codemirror.css">
 <link rel="stylesheet" href="/static/codemirror/theme-cheapedeal.css">
 
@@ -53,6 +53,15 @@
         </div>
         <div id="ide-empty" class="ide-empty">Koi file khuli nahi hai.<br>Left ke file-tree se ek file par click karo.</div>
         <div id="ide-sugg" class="grid gap-2"></div>
+      </div>
+      <div class="ide-status" id="ide-status" role="status" aria-label="Editor status">
+        <span id="st-file">Koi file khuli nahi</span><span id="st-pos">Ln -, Col -</span><span id="st-lang"></span><span id="st-dirty"></span>
+        <span class="sp"></span>
+        <button type="button" id="st-fm" title="Font chhota (Ctrl+-)" aria-label="Font chhota">A-</button><span id="st-fs">13px</span><button type="button" id="st-fp" title="Font bada (Ctrl+=)" aria-label="Font bada">A+</button>
+        <button type="button" id="st-wrap" title="Lambi lines ko wrap karo" aria-pressed="false">Wrap: off</button>
+        <button type="button" id="st-goto" title="Line number par jao (Ctrl+G)">Line par jao</button>
+        <button type="button" id="st-pal" title="Command palette (Ctrl+K)">Ctrl+K</button>
+        <button type="button" id="st-keys" title="Keyboard shortcuts (?)">?</button>
       </div>
       <div class="ide-terminal" id="ide-terminal">
         <div class="ide-terminal-head"><span class="tabbtn active">Terminal</span><span style="flex:1"></span>
@@ -606,7 +615,140 @@
   });
 })();
 </script>
+<div class="pal-back" id="pal-back" hidden>
+  <div class="pal" role="dialog" aria-modal="true" aria-label="Command palette">
+    <input id="pal-in" placeholder="File ka naam ya command likho... (Esc = band)" autocomplete="off" spellcheck="false" aria-label="File ya command dhoondo">
+    <ul id="pal-list" role="listbox"></ul>
+    <div class="pal-help"><span class="kbd">Up</span> <span class="kbd">Down</span> chuno &middot; <span class="kbd">Enter</span> kholo &middot; <span class="kbd">Esc</span> band</div>
+  </div>
+</div>
+<div class="pal-back" id="keys-back" hidden>
+  <div class="pal" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" style="padding:1rem">
+    <b>Keyboard shortcuts</b>
+    <table class="text-sm" style="margin-top:.6rem;width:100%">
+      <tr><td><span class="kbd">Ctrl</span>+<span class="kbd">K</span> / <span class="kbd">Ctrl</span>+<span class="kbd">P</span></td><td>File/command dhoondo (command palette)</td></tr>
+      <tr><td><span class="kbd">Ctrl</span>+<span class="kbd">S</span></td><td>Khuli file save karo</td></tr>
+      <tr><td><span class="kbd">Ctrl</span>+<span class="kbd">G</span></td><td>Line number par jao</td></tr>
+      <tr><td><span class="kbd">Ctrl</span>+<span class="kbd">=</span> / <span class="kbd">Ctrl</span>+<span class="kbd">-</span></td><td>Font bada / chhota</td></tr>
+      <tr><td><span class="kbd">?</span></td><td>Ye list (jab kisi box mein type nahi kar rahe)</td></tr>
+      <tr><td><span class="kbd">Esc</span></td><td>Palette / list band karo</td></tr>
+    </table>
+  </div>
+</div>
+<script>
+// v24.40: IDE quality-of-life - status bar, font size / wrap (remembered), go-to-line, Ctrl+S, and a command palette (Ctrl+K).
+// DOM-only on purpose: it drives the existing buttons/tree rows, so nothing about how files open, save or test changes.
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var holder = $('ide-editor-holder'), pal = $('pal-back'), palIn = $('pal-in'), palList = $('pal-list'), keys = $('keys-back');
+  function store(k, v){ try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; }
+  function cm(){ var w = holder && holder.querySelector('.CodeMirror'); return w ? w.CodeMirror : null; }
+  var size = parseInt(store('ide-fs') || '13', 10) || 13, wrap = store('ide-wrap') === '1', bound = null;
+  function paint(){
+    $('st-fs').textContent = size + 'px'; $('st-wrap').textContent = 'Wrap: ' + (wrap ? 'on' : 'off'); $('st-wrap').setAttribute('aria-pressed', wrap ? 'true' : 'false');
+    var c = cm(); if (c){ c.getWrapperElement().style.fontSize = size + 'px'; c.setOption('lineWrapping', wrap); c.refresh(); }
+  }
+  function font(d){ size = Math.max(10, Math.min(24, size + d)); store('ide-fs', String(size)); paint(); }
+  function toggleWrap(){ wrap = !wrap; store('ide-wrap', wrap ? '1' : '0'); paint(); }
+  function status(){
+    var c = cm(); if (!c) return;
+    var cur = c.getCursor(), tab = document.querySelector('#ide-tabs .active, #ide-tabs [aria-selected="true"]');
+    $('st-pos').textContent = 'Ln ' + (cur.line + 1) + ', Col ' + (cur.ch + 1) + ' / ' + c.lineCount() + ' lines';
+    var m = c.getOption('mode'); $('st-lang').textContent = (typeof m === 'string' ? m : (m && m.name)) || 'text';
+    var f = tab ? (tab.textContent || '').replace(/[×●]/g, '').trim() : ''; $('st-file').textContent = f || 'File khuli hai';
+    $('st-dirty').textContent = $('ide-save').disabled ? '' : 'unsaved (Ctrl+S)';
+  }
+  function goto_(){
+    var c = cm(); if (!c) return;
+    var v = prompt('Kaunsi line par jaana hai? (1 - ' + c.lineCount() + ')'); var n = parseInt(v, 10);
+    if (n >= 1){ n = Math.min(n, c.lineCount()); c.setCursor({line: n - 1, ch: 0}); c.scrollIntoView({line: n - 1, ch: 0}, 120); c.focus(); }
+  }
+  function save(){ var b = $('ide-save'); if (b && !b.disabled) b.click(); }
+  setInterval(function(){
+    var c = cm(); if (c && c !== bound){ bound = c; c.on('cursorActivity', status); c.on('change', status); paint(); status(); }
+    else if (c) status();
+  }, 400);
+  $('st-fm').onclick = function(){ font(-1); }; $('st-fp').onclick = function(){ font(1); }; $('st-wrap').onclick = toggleWrap; $('st-goto').onclick = goto_;
+  $('st-pal').onclick = function(){ openPal(); }; $('st-keys').onclick = function(){ keys.hidden = false; };
+  paint();
+
+  var cmds = [
+    {t: 'Save (khuli file)', k: 'Ctrl+S', run: save},
+    {t: 'Test chalao', k: '', run: function(){ $('ide-test').click(); }},
+    {t: 'Line par jao', k: 'Ctrl+G', run: goto_},
+    {t: 'Font bada', k: 'Ctrl+=', run: function(){ font(1); }},
+    {t: 'Font chhota', k: 'Ctrl+-', run: function(){ font(-1); }},
+    {t: 'Line wrap on/off', k: '', run: toggleWrap},
+    {t: 'Nayi file banao', k: '', run: function(){ $('ide-newpath').focus(); }},
+    {t: 'Terminal par jao', k: '', run: function(){ var i = $('ide-term-input'); if (i) i.focus(); }},
+    {t: 'Chat par jao', k: '', run: function(){ var i = $('ide-chat-input'); if (i) i.focus(); }},
+    {t: 'AI Review tab kholo', k: '', run: function(){ location.href = '/coder?tab=review'; }},
+    {t: 'Keyboard shortcuts dikhao', k: '?', run: function(){ keys.hidden = false; }}
+  ];
+  function files(){ return Array.prototype.map.call(document.querySelectorAll('#ide-tree li.ide-file > .ide-row'), function(r){ return {t: r.dataset.path, row: r}; }); }
+  function score(q, t){
+    q = q.toLowerCase(); t = t.toLowerCase(); if (!q) return 0;
+    var i = 0, sc = 0, last = -2;
+    for (var j = 0; j < t.length && i < q.length; j++){ if (t[j] === q[i]){ sc += (j === last + 1) ? 3 : 1; last = j; i++; } }
+    if (i < q.length) return -1;
+    var base = t.split('/').pop(); if (base.indexOf(q) !== -1) sc += 20;
+    return sc - t.length / 100;
+  }
+  var shown = [], selI = 0;
+  function render(){
+    var q = palIn.value.trim(), out = [];
+    cmds.forEach(function(c){ var s = score(q, c.t); if (s >= 0) out.push({s: s + (q ? 0 : 50), c: c}); });
+    files().forEach(function(f){ var s = score(q, f.t); if (s >= 0) out.push({s: s, f: f}); });
+    out.sort(function(a, b){ return b.s - a.s; });
+    shown = out.slice(0, 40); if (selI >= shown.length) selI = 0;
+    palList.innerHTML = '';
+    shown.forEach(function(o, i){
+      var li = document.createElement('li'); li.setAttribute('role', 'option'); if (i === selI) li.className = 'sel';
+      var a = document.createElement('span'); a.textContent = o.c ? o.c.t : o.f.t;
+      var b = document.createElement('small'); b.textContent = o.c ? (o.c.k || 'command') : 'file';
+      li.appendChild(a); li.appendChild(b);
+      li.onmousedown = function(e){ e.preventDefault(); selI = i; run(); };
+      palList.appendChild(li);
+    });
+    if (!shown.length){ var e = document.createElement('li'); e.textContent = 'Kuch nahi mila'; palList.appendChild(e); }
+    var sel = palList.querySelector('.sel'); if (sel && sel.scrollIntoView) sel.scrollIntoView({block: 'nearest'});
+  }
+  function openPal(){ pal.hidden = false; palIn.value = ''; selI = 0; render(); palIn.focus(); }
+  function closePal(){ pal.hidden = true; keys.hidden = true; }
+  function run(){
+    var o = shown[selI]; if (!o) return; closePal();
+    if (o.c) o.c.run(); else o.f.row.click();
+  }
+  palIn.addEventListener('input', function(){ selI = 0; render(); });
+  palIn.addEventListener('keydown', function(e){
+    if (e.key === 'ArrowDown'){ e.preventDefault(); selI = Math.min(shown.length - 1, selI + 1); render(); }
+    else if (e.key === 'ArrowUp'){ e.preventDefault(); selI = Math.max(0, selI - 1); render(); }
+    else if (e.key === 'Enter'){ e.preventDefault(); run(); }
+  });
+  [pal, keys].forEach(function(b){ b.addEventListener('mousedown', function(e){ if (e.target === b) closePal(); }); });
+  document.addEventListener('keydown', function(e){
+    var mod = e.ctrlKey || e.metaKey, k = (e.key || '').toLowerCase();
+    if (e.key === 'Escape' && (!pal.hidden || !keys.hidden)){ closePal(); return; }
+    if (mod && (k === 'k' || k === 'p')){ e.preventDefault(); pal.hidden ? openPal() : closePal(); }
+    else if (mod && k === 's'){ e.preventDefault(); save(); }
+    else if (mod && k === 'g' && cm()){ e.preventDefault(); goto_(); }
+    else if (mod && (k === '=' || k === '+')){ e.preventDefault(); font(1); }
+    else if (mod && k === '-'){ e.preventDefault(); font(-1); }
+    else if (e.key === '?' && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || '')) && !(e.target.closest && e.target.closest('.CodeMirror'))){ keys.hidden = false; }
+  });
+})();
+</script>
 {% else %}
+
+<section class="cdr-cards mb-5" aria-label="Overview">
+  <div class="cdr-card"><span class="cdr-n">{{ stats.by_status.get('pending', 0) }}</span><span class="cdr-l">Faisla baaki</span></div>
+  <div class="cdr-card"><span class="cdr-n">{{ stats.by_status.get('applied', 0) }}</span><span class="cdr-l">Ho gaye (aaj {{ stats.applied_today }})</span></div>
+  <div class="cdr-card"><span class="cdr-n">{{ stats.by_status.get('rejected', 0) }}</span><span class="cdr-l">Reject kiye</span></div>
+  <div class="cdr-card"><span class="cdr-n">{{ stats.by_status.get('failed', 0) + stats.by_status.get('undone', 0) + stats.by_status.get('reverted', 0) }}</span><span class="cdr-l">Fail / undo</span></div>
+  <div class="cdr-card"><span class="cdr-n">{{ (stats.accept_rate ~ '%') if stats.accept_rate is not none else '-' }}</span><span class="cdr-l">Accept rate</span></div>
+  <div class="cdr-card"><span class="cdr-n" style="color:{{ 'var(--ok)' if stats.last_test_ok == 'true' else ('var(--bad)' if stats.last_test_ok == 'false' else 'inherit') }}">{{ {'true':'PASS','false':'FAIL'}.get(stats.last_test_ok, '-') }}</span><span class="cdr-l">Pichla test</span></div>
+</section>
 
 <section class="panel mb-5" aria-labelledby="mdl-h"><div class="panel-h"><h2 id="mdl-h" class="display text-lg font-bold">1. Model aur Skill (nazariya) chuno</h2></div>
   <div class="panel-b grid gap-3">
@@ -666,29 +808,66 @@
   </div></section>
 
 <section class="panel mb-5" aria-labelledby="sg-h"><div class="panel-h"><h2 id="sg-h" class="display text-lg font-bold">3. Sujhaav (suggestions)</h2>
-  <form method="post" action="/coder/accept-all">{{ csrf() }}<button class="btn btn-accent btn-sm">Sab pending Accept karo</button></form></div>
-  <div class="panel-b grid gap-4">
+  <div class="flex flex-wrap gap-2">
+    <a class="btn btn-ghost btn-sm" href="/coder/export" title="Sab suggestions ek Markdown file mein (kisi bhi AI ko de sakte ho)">Export (.md)</a>
+    <form method="post" action="/coder/accept-all" onsubmit="return confirm('Sab pending suggestions file mein likh du?')">{{ csrf() }}<button class="btn btn-accent btn-sm">Sab pending Accept karo</button></form>
+  </div></div>
+  <div class="panel-b grid gap-3">
+  <div class="cdr-toolbar" role="search">
+    <div class="cdr-chips" id="cdr-chips" role="group" aria-label="Status filter">
+      {% set sc = stats.by_status %}
+      <button type="button" class="cdr-chip on" data-f="all">Sab <b>{{ stats.total }}</b></button>
+      <button type="button" class="cdr-chip" data-f="pending">Baaki <b>{{ sc.get('pending', 0) }}</b></button>
+      <button type="button" class="cdr-chip" data-f="applied">Ho gaya <b>{{ sc.get('applied', 0) }}</b></button>
+      <button type="button" class="cdr-chip" data-f="rejected">Reject <b>{{ sc.get('rejected', 0) }}</b></button>
+      <button type="button" class="cdr-chip" data-f="failed">Fail <b>{{ sc.get('failed', 0) }}</b></button>
+      <button type="button" class="cdr-chip" data-f="undone">Undo <b>{{ sc.get('undone', 0) }}</b></button>
+      <button type="button" class="cdr-chip" data-f="note">Jaankari <b>{{ sc.get('note', 0) }}</b></button>
+    </div>
+    <div class="flex flex-wrap gap-2 items-center">
+      <label class="sr-only" for="cdr-q">Suggestion dhoondo</label>
+      <input class="in" id="cdr-q" placeholder="Dhoondo: file, wajah, agent..." style="max-width:20rem" autocomplete="off">
+      <label class="sr-only" for="cdr-agent">Agent</label>
+      <select class="in" id="cdr-agent" style="max-width:15rem"><option value="">Sab agents</option>{% for n, key, a in agents_list %}{% if suggestions.get(key) %}<option value="{{ key }}">{{ a.name }}</option>{% endif %}{% endfor %}</select>
+      <button type="button" class="btn btn-ghost btn-sm" id="cdr-expand">Sab diff kholo</button>
+      <span class="help" id="cdr-count" role="status"></span>
+    </div>
+  </div>
+
+  <form method="post" action="/coder/bulk" id="bulk-form" class="cdr-bulk" hidden>{{ csrf() }}
+    <span><b id="cdr-sel-n">0</b> chuni hui</span>
+    <label class="flex items-center gap-1 text-sm"><input type="checkbox" id="cdr-sel-all"> Dikhne wali sab pending chuno</label>
+    <button class="btn btn-accent btn-sm" name="action" value="accept" onclick="return confirm('Chuni hui suggestions file mein likh du? (Backup + test automatic)')">Chune hue Accept</button>
+    <button class="btn btn-ghost btn-sm" name="action" value="reject">Chune hue Reject</button>
+  </form>
+
+  <div id="cdr-list" class="grid gap-4">
   {% set any = false %}
   {% for n, key, a in agents_list %}
     {% if suggestions.get(key) %}
     {% set any = true %}
-    <div><h3 class="font-bold mb-2">{{ a.name }}</h3>
+    <div class="cdr-group" data-agent="{{ key }}"><h3 class="font-bold mb-2">{{ a.name }}</h3>
       <form method="post" action="/coder/accept-all" class="mb-2"><input type="hidden" name="agent" value="{{ key }}">{{ csrf() }}<button class="btn btn-ghost btn-sm">Sirf is agent ke pending Accept karo</button></form>
       {% for s in suggestions[key] %}
-      <div class="mb-3" style="padding:.6rem .8rem;border:1px solid #2A2E38;border-radius:8px">
+      {% set dl = diff_lines(s.find_text, s.replace_text) if s.status != 'note' else [] %}
+      <div class="cdr-item mb-3" data-status="{{ s.status }}" data-agent="{{ key }}" data-q="{{ (s.file ~ ' ' ~ s.why ~ ' ' ~ a.name ~ ' ' ~ s.skill)|lower }}">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="text-sm">{% if s.file %}<code>{{ s.file }}</code>{% else %}<i class="muted">(sirf jaankari, file nahi)</i>{% endif %}
+          <span class="text-sm flex items-center gap-2">
+            {% if s.status == 'pending' and s.file %}<input type="checkbox" class="cdr-pick" name="ids" value="{{ s.id }}" form="bulk-form" aria-label="Suggestion {{ s.id }} chuno">{% endif %}
+            #{{ s.id }} {% if s.file %}<code>{{ s.file }}</code>{% else %}<i class="muted">(sirf jaankari, file nahi)</i>{% endif %}
             {% if s.skill == 'custom' %}<span class="chip chip-off text-xs">Apna Kaam (Custom)</span>{% elif skills.get(s.skill) %}<span class="chip chip-off text-xs">{{ skills[s.skill].label }}</span>{% endif %}</span>
-          <span class="chip {{ 'chip-ok' if s.status=='applied' else ('chip-off' if s.status in ('rejected','note') else ('chip-warn' if s.status=='reverted' else ('chip-bad' if s.status=='failed' else ''))) }} text-xs">{{ status_label.get(s.status, s.status) }}</span>
+          <span class="flex items-center gap-2">
+            {% if dl %}<span class="cdr-delta"><span class="cdr-add">+{{ dl|selectattr(0, 'equalto', '+')|list|length }}</span> <span class="cdr-del">-{{ dl|selectattr(0, 'equalto', '-')|list|length }}</span></span>{% endif %}
+            <span class="chip {{ 'chip-ok' if s.status=='applied' else ('chip-off' if s.status in ('rejected','note','undone') else ('chip-warn' if s.status=='reverted' else ('chip-bad' if s.status=='failed' else ''))) }} text-xs">{{ status_label.get(s.status, s.status) }}</span>
+          </span>
         </div>
         <p class="text-sm mt-1" style="white-space:pre-wrap">{{ s.why }}</p>
         {% if s.status != 'note' %}
         {% if not s.match_ok and s.status == 'pending' %}<p class="help" style="color:var(--bad)">Chetavani: ye code ab file mein exactly match nahi karta (file badal chuki hogi). Accept karoge to apply fail hoga.</p>{% endif %}
-        <details class="mt-1"><summary class="text-sm" style="cursor:pointer">Purana/naya code dekho</summary>
-          <div class="grid md:grid-cols-2 gap-2 mt-1">
-            <pre class="text-xs" style="white-space:pre-wrap;background:#1A1D24;padding:.5rem;border-radius:6px;overflow:auto;max-height:18rem">{{ s.find_text }}</pre>
-            <pre class="text-xs" style="white-space:pre-wrap;background:#16241A;padding:.5rem;border-radius:6px;overflow:auto;max-height:18rem">{{ s.replace_text }}</pre>
-          </div></details>
+        <details class="mt-1 cdr-diffbox"><summary class="text-sm" style="cursor:pointer">Diff dekho (kya badlega)</summary>
+          <div class="cdr-diff" role="figure" aria-label="Code diff">{% for k, t in dl %}<div class="cdr-l-{{ {'+': 'add', '-': 'del', ' ': 'ctx', '@': 'hunk'}[k] }}"><span class="cdr-sign">{{ k if k != ' ' and k != '@' else '' }}</span>{{ t }}</div>{% endfor %}{% if not dl %}<div class="cdr-l-ctx">(koi line-badlav nahi)</div>{% endif %}</div>
+          <button type="button" class="btn btn-ghost btn-sm mt-1 cdr-copy">Diff copy karo</button>
+        </details>
         {% endif %}
         {% if s.steps %}<details class="mt-1"><summary class="text-sm" style="cursor:pointer">AI ne kaise dekha (tool trail)</summary>
           <pre class="text-xs muted mt-1" style="white-space:pre-wrap;max-height:12rem;overflow:auto">{{ s.steps }}</pre></details>{% endif %}
@@ -699,14 +878,70 @@
         </div>
         {% elif s.status != 'note' %}
         <p class="help mt-1">{{ s.result }}{% if s.test_summary %} | Test: {{ s.test_summary }}{% endif %}</p>
+        {% if s.status == 'applied' %}<form method="post" action="/coder/undo/{{ s.id }}" class="mt-1" onsubmit="return confirm('Ye fix file se wapas hata du? (Backup + test automatic)')">{{ csrf() }}<button class="btn btn-ghost btn-sm">Undo (wapas karo)</button></form>{% endif %}
         {% endif %}
       </div>
       {% endfor %}
     </div>
     {% endif %}
   {% endfor %}
-  {% if not any %}<p class="muted text-sm">Abhi koi sujhaav nahi. Upar kisi agent par "Analyze karo" dabao.</p>{% endif %}
+  {% if not suggestions %}<p class="muted text-sm">Abhi koi sujhaav nahi. Upar kisi agent par "Analyze karo" dabao.</p>{% endif %}
+  <p class="muted text-sm" id="cdr-none" hidden>Is filter se koi suggestion nahi mili. Filter badlo ya "Sab" dabao.</p>
+  </div>
   </div></section>
+
+<script>
+(function(){
+  "use strict";
+  var items = Array.prototype.slice.call(document.querySelectorAll('.cdr-item'));
+  if (!document.getElementById('cdr-chips')) return;
+  var f = 'all';
+  try { f = localStorage.getItem('cdr-filter') || 'all'; } catch (e) {}
+  var q = document.getElementById('cdr-q'), ag = document.getElementById('cdr-agent'), cnt = document.getElementById('cdr-count');
+  var bulk = document.getElementById('bulk-form'), selN = document.getElementById('cdr-sel-n'), selAll = document.getElementById('cdr-sel-all');
+  function picks(){ return Array.prototype.slice.call(document.querySelectorAll('.cdr-pick')); }
+  function apply(){
+    var term = (q.value || '').toLowerCase().trim(), a = ag.value, shown = 0;
+    items.forEach(function(el){
+      var ok = (f === 'all' || el.dataset.status === f) && (!a || el.dataset.agent === a) && (!term || el.dataset.q.indexOf(term) !== -1);
+      el.hidden = !ok; if (ok) shown++;
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.cdr-group'), function(g){ g.hidden = !g.querySelector('.cdr-item:not([hidden])'); });
+    document.getElementById('cdr-none').hidden = shown !== 0 || items.length === 0;
+    cnt.textContent = items.length ? shown + ' / ' + items.length + ' dikh rahi' : '';
+    Array.prototype.forEach.call(document.querySelectorAll('.cdr-chip'), function(c){ c.classList.toggle('on', c.dataset.f === f); });
+    sel();
+  }
+  function sel(){
+    var vis = picks().filter(function(p){ return !p.closest('.cdr-item').hidden; });
+    var n = picks().filter(function(p){ return p.checked; }).length;
+    selN.textContent = n; bulk.hidden = vis.length === 0 && n === 0;
+    selAll.checked = vis.length > 0 && vis.every(function(p){ return p.checked; });
+  }
+  document.getElementById('cdr-chips').addEventListener('click', function(e){
+    var b = e.target.closest('.cdr-chip'); if (!b) return;
+    f = b.dataset.f; try { localStorage.setItem('cdr-filter', f); } catch (er) {}
+    apply();
+  });
+  q.addEventListener('input', apply); ag.addEventListener('change', apply);
+  selAll.addEventListener('change', function(){
+    picks().forEach(function(p){ if (!p.closest('.cdr-item').hidden) p.checked = selAll.checked; }); sel();
+  });
+  document.addEventListener('change', function(e){ if (e.target.classList && e.target.classList.contains('cdr-pick')) sel(); });
+  var open = false;
+  document.getElementById('cdr-expand').addEventListener('click', function(){
+    open = !open; this.textContent = open ? 'Sab diff band karo' : 'Sab diff kholo';
+    Array.prototype.forEach.call(document.querySelectorAll('.cdr-diffbox'), function(d){ d.open = open; });
+  });
+  document.addEventListener('click', function(e){
+    var b = e.target.closest('.cdr-copy'); if (!b) return;
+    var txt = Array.prototype.map.call(b.parentElement.querySelectorAll('.cdr-diff > div'), function(d){ return d.textContent; }).join('\n');
+    var done = function(){ var o = b.textContent; b.textContent = 'Copy ho gaya'; setTimeout(function(){ b.textContent = o; }, 1200); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function(){});
+  });
+  apply();
+})();
+</script>
 
 <section class="panel" aria-labelledby="pl-h"><div class="panel-h"><h2 id="pl-h" class="display text-lg font-bold">4. Live par bhejo (GitHub + Render)</h2></div>
   <div class="panel-b">

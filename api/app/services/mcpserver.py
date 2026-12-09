@@ -429,6 +429,13 @@ def build_app(app):
             return diag.report_text(s, app.state.cfg, max(1, min(int(hours or 24), 168)))
 
     @mcp.tool()
+    def get_activity_report(hours: int = 24) -> str:
+        """Organised 'what every framework did' text: dropship, POD (designs made / products listed), ebook, affiliate, marketing, support, every agent's runs and the latest actions. hours 1..168."""
+        from . import activity, diag
+        with database.session() as s:
+            return diag.redact(activity.report(s, max(1, min(int(hours or 24), 168))))
+
+    @mcp.tool()
     def list_products(query: str = "", only: str = "", limit: int = 30) -> list[dict]:
         """List products. query: text in title/sku. only: '' all, 'active', 'inactive', 'hidden' (auto-hidden by stock/margin), 'draft'. limit max 200."""
         from ..models import Product

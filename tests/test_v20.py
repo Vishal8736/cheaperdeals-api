@@ -207,6 +207,10 @@ def test_pod_agent_makes_designs_pushes_and_lists_them(client):
         assert res["designs"] == 1
         assert run_job(db, rt, "pod_run", trigger="manual")["designs"] == 0
         assert db.query(Design).count() == 3
+        # v24.39: every design, every listing and the "daily limit reached" reason are in the activity record
+        from app.models import AgentEvent
+        msgs = [e.message for e in db.query(AgentEvent).filter(AgentEvent.agent == "pod").all()]
+        assert sum(m.startswith("Design bana:") for m in msgs) == 3 and any("design limit poori (3/3)" in m for m in msgs)
 
 
 def test_pod_error_is_stored_not_raised_and_never_lists(client):

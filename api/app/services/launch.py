@@ -359,6 +359,19 @@ def _verify_saved(db, sf=None) -> None:
 BACKUP_KEEP = 5
 
 
+def remote_activity(db, hours: int = 24) -> str:
+    """The Render server's own activity text (its database is separate from this computer's). '' when not hosted / asleep / old version (v24.39)."""
+    backend = S.get(db, "host_render_url", "")
+    key = C.read_secret(db, "host_internal_key_enc")
+    if not backend or not key:
+        return ""
+    try:
+        r = C.client().get(backend.rstrip("/") + "/internal/activity", params={"hours": hours}, headers={"X-Internal-Key": key}, timeout=8)
+        return r.json().get("text", "") if r.status_code == 200 else ""
+    except (httpx.HTTPError, ValueError):
+        return ""
+
+
 def backup_folder() -> Path:
     return gitpush.ROOT / "backups"
 

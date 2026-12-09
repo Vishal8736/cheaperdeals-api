@@ -71,7 +71,7 @@ Dukaan ki files `api/app/storefront/` mein hain (alag se `cheapedeal-storefront.
 Design badalni ho to: `cd frontend && npx tailwindcss -c ../api/app/storefront/tailwind.config.js -i ../api/app/storefront/input.css -o ../api/app/storefront/tailwind.css --minify`.
 
 ## Step 5: Keep-alive
-GitHub repo -> Settings -> Secrets and variables -> Actions -> **Variables** -> `BACKEND_URL` = Render URL. Actions tab me `keepalive` ko ek baar "Run workflow" karo.
+GitHub repo -> Settings -> Secrets and variables -> Actions -> **Variables** -> `BACKEND_URL` = Render URL (v24.41 se zaroori nahi: khali ho to URL repo ke naam se ban jaata hai, jaise cheaperdeals-api.onrender.com). Actions tab me `keepalive` ko ek baar "Run workflow" karo.
 
 ## Payment (zaroori)
 Engine supplier ko tab hi paisa deta hai jab order **paid** ho. Website page par jitne tarike chaho on karo; customer checkout par chunta hai.

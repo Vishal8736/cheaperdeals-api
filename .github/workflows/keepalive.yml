@@ -1,5 +1,7 @@
-# Free keep-alive: calls the backend's /ping every 10 minutes so Render's free plan never goes to sleep.
-# Setup: GitHub repo > Settings > Secrets and variables > Actions > Variables > add  BACKEND_URL = https://<your-service>.onrender.com
+# Free keep-alive: calls the backend's /ping every 10 minutes so Render's free plan does not go to sleep.
+# No setup needed (v24.41): the URL is taken from the BACKEND_URL repository variable if you set one, otherwise it is
+# https://<repo-name>.onrender.com (Start names the Render service exactly like the repo, e.g. cheaperdeals-api).
+# A slow/unreachable server is only a warning (a sleeping free server can need a minute to wake), not a red failed run + email.
 name: keepalive
 on:
   schedule: [{ cron: "*/10 * * * *" }]
@@ -7,10 +9,14 @@ on:
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 4
     steps:
       - name: ping
-        env: { URL: "${{ vars.BACKEND_URL }}" }
+        env:
+          VAR_URL: ${{ vars.BACKEND_URL }}
+          REPO: ${{ github.repository }}
         run: |
-          if [ -z "$URL" ]; then echo "Set the BACKEND_URL repository variable"; exit 1; fi
-          curl -fsS --retry 3 --retry-delay 20 --max-time 60 "$URL/ping" && echo
+          URL="${VAR_URL:-https://${REPO#*/}.onrender.com}"
+          URL="${URL%/}"
+          echo "Pinging $URL/ping"
+          if curl -fsS --retry 4 --retry-delay 15 --retry-all-errors --max-time 60 "$URL/ping"; then echo; else echo "::warning::$URL/ping did not answer (server may be waking up, or set the BACKEND_URL repository variable to your Render URL)"; fi

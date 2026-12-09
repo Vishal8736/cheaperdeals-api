@@ -516,3 +516,25 @@ Request (verbatim): "ak baat batao pod wale framework me cj ka use kyu kar raha 
 - Cause: Start used `not is_affiliate()` (= dropship OR pod on) to decide "needs CJ", so POD-only asked for a CJ key and waited for CJ products.
 - Fix: CJ key required only when the dropship business is on; POD-only skips the CJ wait, syncs the Printful/Printify connection to Render and tells the user to create POD products on Render's admin. Preflight shows "POD mode mein zaroori nahi".
 - Limit: cannot verify against a real Render/Printful account here.
+
+## v24.39 — Kaam ka hisaab (activity journal)
+Request (verbatim): "इस प्रोजेक्ट में ऐसा मॉडिफिकेशन करो कि ये प्रोजेक्ट का हर फ्रेमवर्क का एक एक्टिविटी सब कुछ लॉग्स में रिकॉर्ड हो। कितने ऑर्डर्स आए हैं, कितने सामान लिस्ट हुए हैं, कितने डिजाइन्स बनाए हैं। पीओडी फ्रेमवर्क में डिजाइन बनाकर कितने प्रोडक्ट्स को लिस्ट किया है, ये सब कितने ई बुक्स बनाए हैं, सभी फ्रेमवर्क के एक एक्शन को ये रिकॉर्ड करे और अच्छा सा ऑर्गेनाइज ब्लॉक्स बनाए, जिसे अगर किसी आई को दें आप तो पूरा बात समझ जाए ऐसा।"
+- Gap found in his log: the local log held only HTTP lines; agent work (AgentEvent) lived only in the DB feed, never in the log file.
+- New `services/activity.py`: `counts()` (real table counts, total + window), `report()` (blocks: server/mode, Dropship, POD, Ebook, Affiliate, Marketing, Support, Agents, attention flags, last actions; starts with a how-to-read note for an AI), `log_digest()` (one INFO line per framework, hourly inside the existing `maintenance` job, no schedule change), `mirror_event()` (every agent action also goes to the log, category `activity`).
+- Where it shows: Diagnostics > Dekho > "Kaam ka hisaab" + download `/diagnostics/activity`, inside the normal diagnostics report, MCP tool `get_activity_report`, and `/internal/activity` so the local app shows the Render server's own (separate) database next to its own.
+- POD agent now logs each design made, and why it made nothing (no connection, no type, daily limit, no slogans) once per change, not every 30 min.
+- Honest limits: counts are only what is in the database being read; Render's numbers appear only when the server is awake and on v24.39. Secrets pass through `diag.redact`.
+
+## v24.40 — AI Coder Agents interface aur advance
+Request (verbatim): "Esme se coder agents wala jo section hai uske interface ko aur bhe advance karo aur usme aur bhe ui features add karo"
+- Review tab: overview cards (pending/applied/rejected/fail/accept rate/last test), status filter chips with counts (remembered), search, agent filter, coloured readable diff (+/- counts, escaped), copy diff, tick-boxes + sticky bulk bar (accept/reject only the chosen; one backup + one test run), Undo for applied fixes (only if the new code is still in the file exactly once; backup first; test after), Markdown export (`/coder/export`).
+- IDE tab: status bar (Ln/Col/language/unsaved), font size and wrap (remembered), go-to-line, Ctrl+S, command palette Ctrl+K/Ctrl+P (files + commands), shortcuts list (?). DOM-only: drives the existing buttons, so open/save/test logic is unchanged.
+- Fixed an old template bug: "Abhi koi sujhaav nahi" showed even when suggestions existed (Jinja `set` inside a loop does not persist).
+- Safety model unchanged: AI still only suggests; Accept/bulk/undo keep the exactly-once match rule, backup and test run. Verified in a real Chromium run against a live server (palette, filters, bulk bar, diff), plus 11 new tests.
+
+## v24.41 — GitHub email "Run failed: keepalive"
+Request (verbatim): "इस प्रोजेक्ट से रिलेटिव एक ईमेल आया है 8:21 पर। उसे चेक करो गिटहब की तरफ से और डीप में एनालिसिस करो और क्या है उसमें। अगर उसमें कोई प्रॉब्लम है तो उसका फिक्स अप्लाई करो ..."
+- Emails read in Gmail (3 "[Vishal8736/cheaperdeals-api] Run failed: keepalive - main (b52d372)", 7 Dec 14:01, 8 Dec 03:29, 8 Dec 14:50 UTC; the 8:21 PM IST one = 14:50 UTC). The mail body only says "ping failed (1 annotation)", run took 6 s.
+- Cause (from the workflow source, not from the annotation text, which the email does not contain): `keepalive.yml` needed the repo variable BACKEND_URL and did `exit 1` when empty; 2-7 s matches that (curl retries would take 20+ s). The variable was lost when the repo was recreated.
+- Fix: URL = BACKEND_URL if set, else https://<repo-name>.onrender.com (Start names the Render service like the repo); an unreachable/waking server is a `::warning::` not a failed run; retries on all errors.
+- Honest limit: the fixed file reaches GitHub only when Start pushes with a token that has the `workflow` scope (`gh auth refresh -h github.com -s workflow`), or when the file is edited on GitHub directly.

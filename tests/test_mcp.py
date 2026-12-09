@@ -133,7 +133,7 @@ def test_tools_list_matches_the_curated_set_and_excludes_anything_dangerous(clie
                 "approve_order", "reject_order", "pause_engine", "resume_engine", "start_engine",
                 "set_business_on", "set_setting", "run_job", "go_live", "go_rehearsal",
                 # v24.33 wide toolbox
-                "about_this_system", "get_version", "get_health", "get_diagnostics", "list_products", "get_product", "update_product",
+                "about_this_system", "get_version", "get_health", "get_diagnostics", "get_activity_report", "list_products", "get_product", "update_product",
                 "set_product_active", "retry_order", "cancel_order", "add_order_note", "order_history", "test_connection",
                 "set_connection_enabled", "set_default_supplier", "list_alerts", "resolve_alert", "recent_agent_events"}
     assert names == expected
