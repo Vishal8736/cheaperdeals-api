@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import logging
 from contextlib import asynccontextmanager
 from datetime import timezone
@@ -70,7 +71,13 @@ def create_app(cfg: Config | None = None, runtime: Runtime | None = None) -> Fas
             from .services import bootstrap as _bs
             _bs.disable_removed_connections(s, app.state.connectors)
             log.info("CJ: %s", _bs.ensure_cj(s, app.state.connectors, cfg.cj_api_key))
-        if cfg.app_env != "test":  # test the connected supplier in the background so it shows 'Connected' (ready) by itself
+        _online_file = os.getenv("CHEAPEDEAL_ONLINE_FILE", "") if cfg.app_env != "test" else ""
+        if _online_file:  # v24.46: online-only start: just sync everything once and tell the launcher; no agents, no self-tests run on this PC
+            import threading
+            from .services import online as _online
+            threading.Thread(target=_online.run_once, args=(database.SessionLocal, _online_file), name="online-sync", daemon=True).start()
+            _auto_stop = threading.Event()
+        elif cfg.app_env != "test":  # test the connected supplier in the background so it shows 'Connected' (ready) by itself
             import threading
             threading.Thread(target=_bs.verify_suppliers, args=(database, app.state.connectors), name="supplier-selftest", daemon=True).start()
             from .services import launch as _launch  # v24.29: a new version is sent to GitHub/Render/Vercel by itself (needs a first successful Start)

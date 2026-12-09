@@ -64,8 +64,8 @@ def _log(db, msg: str, level: str = "info") -> None:
 
 
 def site_on_render(db) -> bool:
-    """v24.45: the shop (storefront) is served by the Render server itself, at the same address as the backend (default). `host_site_on_render=false` brings the old Vercel site back."""
-    return S.get(db, "host_site_on_render", "true") != "false"
+    """v24.45: the shop (storefront) is served by the Render server itself, at the same address as the backend (default). Default (v24.46): OFF - the shop stays on Vercel, only the backend and the private admin are on Render; `host_site_on_render=true` serves the shop from Render too."""
+    return S.get(db, "host_site_on_render", "false") == "true"
 
 
 def private_url(db, backend: str = "") -> str:

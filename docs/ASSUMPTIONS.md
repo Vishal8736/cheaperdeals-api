@@ -565,3 +565,10 @@ Request: "अब ये पूरे फ्रेमवर्क का बै�
 - The slug is never written to the launch log (logs get shared); the Connect page shows it on a button ("Private admin link dikhao") and diag redacts it.
 - URL length: the hostname comes from the Render service name (existing: `cheaperdeals-api`); renaming is done in the Render dashboard (changes the URL, then run Start again) - not automated. Free Render gives no custom short domain without own domain.
 - Not verified on real Render.
+
+## v24.46 - online-only start (nothing runs on the PC)
+Request: "jab hamne eske start file ko click kar ke start kiya tab ye local host me open ho raha hai es pure project ko fully host karo eske backend ko render par aur frontend ko vercel par eska jo full controll panel local host par run ho raha hai wo private url par open ho jise keval ham access kar paye koi bhe chij change na ho bas local system par kucch bhe run na ho sab online ho jaye"
+- Shop goes back to Vercel by default (`host_site_on_render` default false; v24.45's Render-served shop stays opt-in). Backend + private admin stay on Render.
+- Start file: once repo + Render address are saved (first Start done), `run_local.bat` starts the local app only for one sync (`online.run_once` -> `launch.auto_sync`, no agents/scheduler/self-tests), prints the Render admin login, opens the private Render link and stops. Escape hatch: `--local`, env CHEAPEDEAL_LOCAL=1 or setting online_only=false. First-ever Start still needs the local UI (CLI logins, keys).
+- If the sync fails the old online copy is opened with a warning; if no private link exists the normal local app starts.
+- Honest limit: the very first hosting still runs through the local app once; and a PC is needed whenever new code must be pushed (the sync is the PC's job). Not verified on real Render/Vercel.

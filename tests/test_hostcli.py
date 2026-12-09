@@ -1633,3 +1633,42 @@ def test_connect_page_shows_the_private_link_only_when_asked(client):
     r = post(client, "/website/connect/private-link", tok)
     assert r.status_code == 303
     assert "Private admin link (sirf tum rakho" in client.get("/website/connect").text
+
+
+# ---- v24.46: online-only start ---------------------------------------------------------------------------------------
+def test_online_run_once_syncs_and_hands_the_private_link_to_the_launcher(client, tmp_path):
+    import json as _j
+    from app.services import online
+    tok = login(client)
+    _start_twice_setup(client, tok)
+    sf = _sf(client)
+    with sf() as db:
+        shopcfg.save_secret(db, "host_internal_key_enc", "k" * 40)
+        S.set_value(db, "host_render_url", S.get(db, "host_render_url", "") or "https://cheaperdeals-api.onrender.com")
+        db.commit()
+    out = tmp_path / "r.json"
+    res = online.run_once(sf, str(out))
+    d = _j.loads(out.read_text())
+    with sf() as db:
+        assert d["url"] == launch.private_url(db) and d["url"].startswith("https://") and d["ok"] is True and d["reason"] in ("up to date", "updated")
+        assert online.hosted(db)
+    assert res["admin_password"] == d["admin_password"]
+    with sf() as db:
+        assert launch.site_on_render(db) is False  # the shop stays on Vercel by default
+
+
+def test_online_run_once_reports_a_failed_sync_but_still_gives_the_link(client, tmp_path):
+    import json as _j
+    from app.services import online
+    tok = login(client)
+    _start_twice_setup(client, tok)
+    sf = _sf(client)
+    with sf() as db:
+        S.set_value(db, "host_pushed_hash", "an-older-fingerprint")
+        db.commit()
+    with sf() as db:
+        shopcfg.save_secret(db, "host_internal_key_enc", "k" * 40)
+        db.commit()
+    shopcfg.HTTP = _flaky(fail_times=None)
+    d = online.run_once(sf, str(tmp_path / "r.json"))
+    assert d["ok"] is False and d["url"]  # old online copy still reachable: the launcher opens it with a warning

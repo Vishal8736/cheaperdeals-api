@@ -214,6 +214,92 @@ def free_port(start: int = 8000) -> int:
     fail("No free port between 8000 and 8019. Close other programs and try again.")
 
 
+def saved_setting(env_vars: dict, key: str) -> str:
+    """Read one plain setting straight from the local SQLite database (the app is not running yet). '' when unknown."""
+    import sqlite3
+    path = env_vars.get("DATABASE_URL", "").replace("sqlite:///", "", 1)
+    if not path or not Path(path).exists():
+        return ""
+    try:
+        con = sqlite3.connect(path)
+        row = con.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        con.close()
+        return (row[0] if row else "") or ""
+    except sqlite3.Error:
+        return ""
+
+
+def online_mode(env_vars: dict, args: set) -> bool:
+    """v24.46: already hosted (repo + Render address saved)? Then nothing should run on this PC: sync, open the private Render link, close.
+    `--local` (or CHEAPEDEAL_LOCAL=1, or setting online_only=false) keeps the old behaviour: the whole app on this PC."""
+    if "--local" in args or os.environ.get("CHEAPEDEAL_LOCAL") == "1":
+        return False
+    if saved_setting(env_vars, "online_only") == "false":
+        return False
+    return bool(saved_setting(env_vars, "host_repo") and saved_setting(env_vars, "host_render_url"))
+
+
+def run_online(py: Path, env: dict, dd: Path) -> bool:
+    """Start the local app only to sync, open the private link, stop it. True when done; False = fall back to the normal local app."""
+    import json
+    result = dd / "online_result.json"
+    result.unlink(missing_ok=True)
+    env = {**env, "INTERNAL_SCHEDULER": "false", "CHEAPEDEAL_ONLINE_FILE": str(result)}
+    say("[4/4] Sab kuch pehle se online hai (Render + Vercel). Is computer par kuch chalega nahi:")
+    say("      sirf naya version online bhej kar tumhara private link khol dunga, phir ye band ho jayega.")
+    proc = subprocess.Popen([str(py), "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(free_port()), "--log-level", "warning"], cwd=str(API), env=env)
+    shown = 0
+    try:
+        for i in range(1200):  # up to 20 minutes: a Render rebuild takes 2-6
+            if result.exists():
+                break
+            if proc.poll() is not None:
+                say("Local app beech mein band ho gayi: normal local mode mein chala raha hun.")
+                return False
+            if i % 3 == 0:
+                try:
+                    lines = json.loads(saved_setting(env, "launch_log") or "[]")
+                except ValueError:
+                    lines = []
+                for item in lines[shown:]:
+                    say("   " + str(item[1] if isinstance(item, (list, tuple)) and len(item) > 1 else item)[:200])
+                shown = max(shown, len(lines))
+            time.sleep(1)
+        else:
+            say("Online update 20 minute mein poora nahi hua: normal local mode mein chala raha hun.")
+            return False
+        try:
+            d = json.loads(result.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        finally:
+            result.unlink(missing_ok=True)
+        if not d.get("url"):
+            say("Private link nahi bana (Start abhi poora nahi hua?): normal local mode mein chala raha hun.")
+            return False
+        say("")
+        say("=" * 60)
+        say("  Sab online hai. Is computer par ab kuch nahi chal raha.")
+        say(f"  Dukaan (public):   {d.get('site') or '-'}")
+        say("  Admin (private):   browser mein khul raha hai (link kisi ko mat do)")
+        if d.get("admin_password"):
+            say(f"  Admin login: {d.get('admin_user', 'admin')} / {d['admin_password']}")
+        if not d.get("ok"):
+            say(f"  Dhyan: naya version bhejne mein dikkat aayi ({d.get('reason')}). Purana online copy chal raha hai.")
+        say("=" * 60)
+        if not os.environ.get("CHEAPEDEAL_NO_BROWSER"):
+            webbrowser.open(d["url"])
+        goodbye(ROOT, dd)
+        return True
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+
 def main() -> None:
     args = set(sys.argv[1:])
     if sys.version_info < (3, 11):
@@ -248,6 +334,8 @@ def main() -> None:
     env = {**os.environ, **env_vars, "CHEAPEDEAL_NO_DOTENV": "1", "PYTHONUNBUFFERED": "1", "PUBLIC_URL": os.environ.get("CHEAPEDEAL_PUBLIC_URL") or f"http://localhost:{port}",
            "INTERNAL_SCHEDULER": "true",  # the agents run inside the app: no n8n needed on your PC
            "ALLOW_CONNECTOR_UPLOAD": "true", "CONNECTORS_DIR": str(ROOT / "connectors")}
+    if online_mode(env_vars, args) and run_online(py, env, dd):
+        return
     url = env["PUBLIC_URL"]
     host = os.environ.get("CHEAPEDEAL_HOST", "127.0.0.1")  # on a VPS set 0.0.0.0 and put HTTPS (Caddy / Cloudflare Tunnel) in front
     say("[4/4] Starting AIO Autonomous Business Framework...")
