@@ -1,0 +1,21 @@
+# Starts your Codespace once a day so its free 60 hours/month (2-core) are used as 2 hours per day; scripts/codespace_guard.py stops it again.
+# Optional: needs a secret CODESPACES_TOKEN (a personal token with the `codespace` scope) and a variable CODESPACE_NAME. Without them it only says so.
+name: codespace-burst
+on:
+  schedule:
+    - cron: "30 1 * * *"   # 07:00 India time
+  workflow_dispatch:
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start the Codespace
+        env:
+          GH_TOKEN: ${{ secrets.CODESPACES_TOKEN }}
+          NAME: ${{ vars.CODESPACE_NAME }}
+        run: |
+          if [ -z "$GH_TOKEN" ] || [ -z "$NAME" ]; then
+            echo "::notice::CODESPACES_TOKEN secret / CODESPACE_NAME variable not set: nothing to start."
+            exit 0
+          fi
+          gh api -X POST "/user/codespaces/$NAME/start" --silent || echo "::warning::could not start the Codespace (already running or quota used up)"

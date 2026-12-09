@@ -1,1 +1,1 @@
-VERSION = "24.41"
+VERSION = "24.45"

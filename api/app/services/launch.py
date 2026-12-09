@@ -63,6 +63,21 @@ def _log(db, msg: str, level: str = "info") -> None:
     db.commit()
 
 
+def site_on_render(db) -> bool:
+    """v24.45: the shop (storefront) is served by the Render server itself, at the same address as the backend (default). `host_site_on_render=false` brings the old Vercel site back."""
+    return S.get(db, "host_site_on_render", "true") != "false"
+
+
+def private_url(db, backend: str = "") -> str:
+    """The secret admin link of the Render server (https://<name>.onrender.com/<slug>). Computed on demand and never written to the log (logs get shared)."""
+    from .. import gate
+    key = C.read_secret(db, "host_internal_key_enc")
+    backend = backend or S.get(db, "host_render_url", "")
+    if not key or not backend:
+        return ""
+    return backend.rstrip("/") + "/" + gate.slug_for(key)
+
+
 def _scrub(db, text: str) -> str:
     """Hide every secret before it reaches the page (same rules as the log files)."""
     diag.refresh_secrets(db)
@@ -167,9 +182,41 @@ def make_repo_private(db) -> tuple[bool, str]:
                   "Dhyan: Render ko is private repo ka access chahiye (Render dashboard > Account Settings > GitHub > Configure, aur is repo ko allow karo), warna naya code build nahi hoga.")
 
 
+GH_RETRY_S = 6 * 3600.0  # a permission/login screen the person ignored is not thrown at them again before this
+
+
+def _auto_gh_on(db) -> bool:
+    return S.get(db, "auto_gh_login", "true") == "true"
+
+
+def _recently(db, key: str) -> bool:
+    try:
+        return time.time() - float(S.get(db, key, "0") or 0) < GH_RETRY_S
+    except ValueError:
+        return False
+
+
+def _gh_add_workflow_scope(db, sf) -> None:
+    """v24.42: the GitHub login (`gh auth login`) often lacks the `workflow` scope, so .github/workflows/* was skipped on every upload and the
+    person was told to type `gh auth refresh ...`. The project now runs that itself (one browser click to allow), at most once per 6 hours."""
+    if sf is None or not _auto_gh_on(db):
+        return
+    sc = hostcli.github_scopes()
+    if not sc or "workflow" in sc or _recently(db, "gh_refresh_ts"):
+        return
+    S.set_value(db, "gh_refresh_ts", str(time.time()))
+    db.commit()
+    _log(db, "GitHub token mein 'workflow' permission nahi. Browser mein ek baar Allow karo, main khud `gh auth refresh` chala raha hun (10 minute tak intezaar).", "warn")
+    hostcli.start_login(sf, "github", background=False, args=hostcli.REFRESH_ARGS)
+    info = {}
+    with sf() as s2:
+        info = hostcli.login_info(s2, "github")
+    _log(db, "Permission mil gayi." if info.get("state") == "done" else "Permission nahi mili (zaruri nahi, baaki sab upload hoga).", "ok" if info.get("state") == "done" else "warn")
+
+
 def _warn_skipped(db) -> None:
     if gitpush.SKIPPED:
-        _log(db, "GitHub token ko 'workflow' permission nahi, isliye keep-alive file (" + ", ".join(gitpush.SKIPPED) + ") upload nahi hui. Zaruri nahi: server khud ko ping karta hai. Chahiye to terminal mein `gh auth refresh -h github.com -s workflow` chalao aur Start dobara dabao.", "warn")
+        _log(db, "GitHub token ko 'workflow' permission nahi, isliye keep-alive file (" + ", ".join(gitpush.SKIPPED) + ") upload nahi hui. Zaruri nahi: server khud ko ping karta hai. Agli baar Start/auto-update ye permission browser mein khud maangega (terminal mein kuch chalana nahi padega).", "warn")
 
 
 def _wait(cond, tries: int, every: int, note=None) -> bool:
@@ -244,6 +291,9 @@ def detect(db, svcs: list[dict] | None = None) -> list[dict]:
                 add("neon", "Neon (database)", "unknown", "login nahi / CLI nahi: zarurat padi to Start khud login karwayega")
         except hostcli.CliError as e:
             add("neon", "Neon (database)", "unknown", _scrub(db, str(e))[:200])
+    if site_on_render(db):
+        add("vercel", "Dukaan (Render par hi)", "found", "dukaan Render server se hi chalti hai: alag Vercel ki zarurat nahi")
+        return out
     site = S.get(db, "host_vercel_url", "") or f"https://{S.get(db, 'host_vercel_project', '') or DEFAULT_VERCEL}.vercel.app"
     if hosting.alive(site, "/api/ping"):
         add("vercel", "Vercel (dukaan)", "found", f"{site} khuli hai aur /api se backend tak pahunchti hai")
@@ -445,7 +495,7 @@ def final_report(db, backend: str, site: str) -> None:
     parts.append("Neon: " + neon)
     ok &= d.get("schema_ok") is not False
     alive = hosting.alive(site, "/api/ping")
-    parts.append("Vercel: " + ("chal rahi, backend tak pahunchti hai" if alive else "backend tak nahi pahunch rahi"))
+    parts.append(("Dukaan (Render): " if site_on_render(db) else "Vercel: ") + ("chal rahi, backend tak pahunchti hai" if alive else "backend tak nahi pahunch rahi"))
     ok &= alive
     _log(db, "Report: " + " | ".join(parts), "ok" if ok else "warn")
 
@@ -499,6 +549,13 @@ def _create_backend(db, name: str, sf=None) -> str:
 
 
 def _ensure_site(db, backend: str) -> str:
+    if site_on_render(db):  # v24.45: no Vercel step; the Render server serves the shop at "/" and the admin panel behind the private link
+        if not _wait(lambda: hosting.alive(backend, "/api/ping"), 12, 5):
+            raise Step(f"Dukaan {backend} khuli par /api/ping jawab nahi de raha. Render ka build abhi chal raha hoga: thodi der baad Start dobara dabao.")
+        S.set_value(db, "shop_site_url", backend)
+        db.commit()
+        _log(db, f"Dukaan Render par live hai: {backend}  |  Private admin link: Website jodo page par 'Private link' dabao (log mein nahi likhta, kyunki logs share hote hain).", "ok")
+        return backend
     proj = S.get(db, "host_vercel_project", "") or DEFAULT_VERCEL
     site = S.get(db, "host_vercel_url", "")
     _log(db, "Vercel check: tumhara project dekh raha hun...")
@@ -646,6 +703,7 @@ def _push_code(db, sf, backend: str) -> None:
     repo = S.get(db, "host_repo", "")
     _need_login(db, "github", sf)
     _backup_before_update(db, backend)
+    _gh_add_workflow_scope(db, sf)
     _log(db, f"Naya code (v{VERSION}) GitHub par bhej raha hun...")
     gitpush.publish(hostcli.github_token(), repo.rstrip("/").split("/")[-1])
     _warn_skipped(db)
@@ -781,7 +839,16 @@ def auto_sync(session_factory, wait_s: int = 15) -> str:
             return "server unreachable"
         here, was = gitpush.fingerprint(), S.get(db, "host_pushed_hash", "")
         code_due = rv != VERSION or bool(was and was != here)
-        site, site_was = S.get(db, "host_vercel_url", ""), S.get(db, "host_site_hash", "")
+        gh_note = ""
+        if not code_due and hostcli.status("github")["logged_in"]:  # v24.42: the Render copy is current, but is the one on GitHub? (old commit)
+            try:
+                gv = gitpush.remote_version(hostcli.github_token(), repo.rstrip("/").split("/")[-1])
+            except (hostcli.CliError, OSError):
+                gv = ""
+            if gv and gv != VERSION:
+                code_due, gh_note = True, f"GitHub par purana code v{gv} hai"
+        on_render = site_on_render(db)
+        site, site_was = ("" if on_render else S.get(db, "host_vercel_url", "")), S.get(db, "host_site_hash", "")
         site_due = bool(site and site_was and S.get(db, "host_vercel_backend", "") == backend and site_was != hosting.site_fingerprint(backend))
         if site and not site_due and not hosting.alive(site, "/api/ping"):
             site_due = True  # the website was deleted / stopped on Vercel while the server is fine: put it back (v24.35)
@@ -790,8 +857,14 @@ def auto_sync(session_factory, wait_s: int = 15) -> str:
         need = (["github", "render"] if code_due else []) + (["vercel"] if site_due else [])
         out = [w for w in need if not hostcli.status(w)["logged_in"]]
         if out:
-            log.warning("auto-sync: naya version hai par %s mein login nahi (browser nahi kholunga). API Keys page se login karo ya Start dabao.", ", ".join(out), extra={"cat": "launch"})
-            return "login needed: " + ",".join(out)
+            # v24.42: the project logs in by itself (browser opens, one Allow click) instead of asking the person to type gh/vercel/render commands.
+            # Not more often than every 6 hours, and never when the person switched `auto_gh_login` off.
+            if not _auto_gh_on(db) or _recently(db, "auto_login_ts"):
+                log.warning("auto-sync: naya version hai par %s mein login nahi. API Keys page se login karo ya Start dabao.", ", ".join(out), extra={"cat": "launch"})
+                return "login needed: " + ",".join(out)
+            S.set_value(db, "auto_login_ts", str(time.time()))
+            db.commit()
+            log.info("auto-sync: %s mein login nahi, browser khol kar khud login karwa raha hun", ", ".join(out), extra={"cat": "launch"})
     finally:
         db.close()
     if not _LOCK.acquire(blocking=False):
@@ -802,10 +875,12 @@ def auto_sync(session_factory, wait_s: int = 15) -> str:
         S.set_value(db, "launch_ts", str(time.time()))
         S.set_value(db, "launch_log", "[]")
         db.commit()
-        _log(db, f"Naya version mila (yahan v{VERSION}, Render par v{rv}): apne aap sab jagah update kar raha hun...", "warn")
+        _log(db, (gh_note + ". " if gh_note else "") + f"Naya version mila (yahan v{VERSION}, Render par v{rv}): apne aap sab jagah update kar raha hun...", "warn")
         if code_due:
             _push_code(db, session_factory, backend)
         if site_due or code_due:
+            if not site_on_render(db) and (site_due or not S.get(db, "host_vercel_url", "")):
+                _need_login(db, "vercel", session_factory)
             _ensure_site(db, backend)
         S.set_value(db, "launch_state", "ok")
         _log(db, "Auto-update poora: GitHub, Render aur Vercel naye version par hain.", "ok")
@@ -871,7 +946,7 @@ def preflight(db) -> list[dict]:
         sts[w] = st
         S.set_value(db, f"cli_status_{w}", json.dumps(st))
     have_backend = bool(S.get(db, "host_render_service", ""))
-    needs = {"vercel": "dukaan deploy karne ke liye", "render": "backend dhundne/banane ke liye",
+    needs = {"vercel": "" if site_on_render(db) else "dukaan deploy karne ke liye", "render": "backend dhundne/banane ke liye",
              "github": "" if S.get(db, "host_repo", "") else "code upload ke liye (pehli baar)",
              "neon": "" if (C.read_secret(db, "host_env_db_enc") or have_backend) else "free database ke liye (pehli baar)"}
     for w in hostcli.PROVIDERS:
@@ -916,9 +991,10 @@ def run(session_factory, actor: str = "admin") -> bool:
         S.set_value(db, "launch_ts", str(time.time()))
         S.set_value(db, "launch_log", "[]")
         db.commit()
-        _need_login(db, "vercel", session_factory)
+        if not site_on_render(db):
+            _need_login(db, "vercel", session_factory)
         _need_login(db, "render", session_factory)
-        _log(db, "Vercel aur Render CLI login theek hai.")
+        _log(db, "Render CLI login theek hai." if site_on_render(db) else "Vercel aur Render CLI login theek hai.")
         _log(db, "Detection: dekh raha hun kya-kya pehle se bana hai...")
         svcs = hostcli.render_services()
         found = detect(db, svcs)

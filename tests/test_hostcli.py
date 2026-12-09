@@ -31,7 +31,7 @@ def fake_run(cmd, cwd=None, timeout=300):
     if c == "render whoami -o text":
         return (0, "Vishal <v@x.com>\n", "") if W.get("render", True) else (1, "", "not logged in")
     if c == "gh auth status":
-        return (0, "", "github.com\n  ✓ Logged in to github.com account vishal (keyring)\n") if W.get("github", True) else (1, "", "You are not logged into any GitHub hosts")
+        return (0, "", "github.com\n  ✓ Logged in to github.com account vishal (keyring)\n" + (f"  - Token scopes: {W['scopes']}\n" if W.get("scopes") else "")) if W.get("github", True) else (1, "", "You are not logged into any GitHub hosts")
     if c == "gh auth token":
         return 0, "ghp_FAKEFROMCLI\n", ""
     if c == "neon me --output json":
@@ -85,6 +85,9 @@ def handler(req: httpx.Request) -> httpx.Response:
                 W["visibility_patch"] = json.loads(req.content)
                 W["repo_private"] = bool(W["visibility_patch"].get("private")) and not W.get("gh_refuses_private")
             return httpx.Response(200, json={"private": W.get("repo_private", False), "name": "cheaperdeals-api"})
+        if p.endswith("/contents/api/app/version.py") and W.get("gh_version"):
+            import base64 as _b
+            return httpx.Response(200, json={"content": _b.b64encode(f'VERSION = "{W["gh_version"]}"\n'.encode()).decode()})
         if p.endswith("/git/ref/heads/main"):
             return httpx.Response(200, json={"object": {"sha": "c0"}})
         if p.endswith("/git/trees"):
@@ -172,7 +175,10 @@ def raw(client, key):
         return s.value if s else None
 
 
-def prep(client, tok, live=False, cj=True):
+def prep(client, tok, live=False, cj=True, on_render=False):
+    with client.app.state.database.SessionLocal() as db:  # the Vercel flow is covered by the older tests; the Render-only flow (v24.45, the default) has its own tests below
+        S.set_value(db, "host_site_on_render", "true" if on_render else "false")
+        db.commit()
     if cj:
         with client.app.state.database.SessionLocal() as db:
             bootstrap_key = "CJ1@api@CJKEY123456"
@@ -1043,7 +1049,8 @@ def test_auto_sync_also_fires_when_render_reports_an_older_version(client):
     assert launch.auto_sync(_sf(client)) == "updated" and "tree" in W
 
 
-def test_auto_sync_never_opens_a_browser_login_and_respects_the_switch(client, monkeypatch):
+def test_auto_sync_logs_in_by_itself_once_then_waits_and_respects_the_switch(client, monkeypatch):
+    """v24.42: no more 'type gh auth login': the project starts the browser login itself, but not again within 6 hours, and never when switched off."""
     tok = login(client)
     _start_twice_setup(client, tok)
     sf = _sf(client)
@@ -1053,8 +1060,11 @@ def test_auto_sync_never_opens_a_browser_login_and_respects_the_switch(client, m
     W["github"] = False
     W.pop("tree", None)
     FakeProc.last = None
-    assert launch.auto_sync(sf) == "login needed: github"
-    assert "tree" not in W and FakeProc.last is None  # no browser login process was started
+    assert launch.auto_sync(sf) == "failed"  # the (fake) person did not allow it in the browser
+    assert FakeProc.last is not None and FakeProc.last.cmd[-9:] == ["auth", "login", "--web", "-h", "github.com", "-p", "https", "-s", "repo,workflow"]
+    assert "tree" not in W
+    FakeProc.last = None
+    assert launch.auto_sync(sf) == "login needed: github" and FakeProc.last is None  # asked a moment ago: no second pop-up
     W["github"] = True
     with sf() as db:
         S.set_value(db, "auto_update", "false")
@@ -1065,6 +1075,46 @@ def test_auto_sync_never_opens_a_browser_login_and_respects_the_switch(client, m
         db.commit()
     monkeypatch.setenv("RENDER", "1")  # the Render server itself never pushes
     assert launch.auto_sync(sf) == "this is the Render server"
+
+
+def test_auto_sync_login_succeeds_and_updates_everything(client):
+    tok = login(client)
+    _start_twice_setup(client, tok)
+    sf = _sf(client)
+    with sf() as db:
+        S.set_value(db, "host_pushed_hash", "an-older-fingerprint")
+        db.commit()
+    W["github"] = False
+    W["login_works"] = True
+    W.pop("tree", None)
+    assert launch.auto_sync(sf) == "updated" and "tree" in W
+
+
+def test_auto_sync_notices_old_code_on_github_even_when_render_is_current(client):
+    tok = login(client)
+    _start_twice_setup(client, tok)
+    sf = _sf(client)
+    assert launch.auto_sync(sf) == "up to date"  # same version everywhere (GitHub answer unknown): nothing to do
+    W["gh_version"] = "24.1"  # an old commit sits on GitHub
+    W.pop("tree", None)
+    assert launch.auto_sync(sf) == "updated" and "tree" in W
+    W["gh_version"] = VERSION
+    W.pop("tree", None)
+    assert launch.auto_sync(sf) == "up to date" and "tree" not in W
+
+
+def test_missing_workflow_scope_is_fixed_by_the_project_itself(client):
+    tok = login(client)
+    _start_twice_setup(client, tok)
+    sf = _sf(client)
+    W["scopes"] = "'gist', 'repo'"
+    W["gh_version"] = "24.1"
+    FakeProc.last = None
+    assert launch.auto_sync(sf) == "updated"
+    assert FakeProc.last is not None and FakeProc.last.cmd[-6:] == ["auth", "refresh", "-h", "github.com", "-s", "repo,workflow"]
+    FakeProc.last = None
+    W["gh_version"] = "24.2"
+    assert launch.auto_sync(sf) == "updated" and FakeProc.last is None  # asked once; not again within 6 hours
 
 
 def test_auto_sync_does_nothing_before_the_first_successful_start(client):
@@ -1552,3 +1602,34 @@ def test_keepalive_workflow_needs_no_manual_variable_and_never_fails_on_a_slow_s
     assert "${REPO#*/}.onrender.com" in wf and "vars.BACKEND_URL" in wf  # variable optional, repo-name fallback
     assert "::warning::" in wf and "--retry-all-errors" in wf
     assert re.search(r'cron: "\*/10 \* \* \* \*"', wf)
+
+
+# ---- v24.45: shop + admin both on Render ----------------------------------------------------------------------------
+def test_start_with_everything_on_render_never_touches_vercel_and_hides_the_private_link(client):
+    tok = login(client)
+    prep(client, tok, on_render=True)
+    W["vercel"] = False  # a Vercel login would be needed by the old flow
+    ran.clear()
+    post(client, "/engine/start", tok, next="/website/connect")
+    st, lg, _ = state(client)
+    assert st == "ok", lg
+    assert not [r for r in ran if r["cmd"][:2] == ["vercel", "deploy"] or r["cmd"][:2] == ["vercel", "login"]]
+    text = " ".join(m for _, m in lg)
+    assert "Dukaan Render par live hai" in text and "Private admin link" in text
+    with client.app.state.database.SessionLocal() as db:
+        from app import gate
+        slug = gate.slug_for(__import__("app.services.shopcfg", fromlist=["x"]).read_secret(db, "host_internal_key_enc"))
+        assert slug not in text  # the secret word is never written to the log
+        assert launch.private_url(db).endswith("/" + slug)
+        assert S.get(db, "shop_site_url", "") == S.get(db, "host_render_url", "")
+
+
+def test_connect_page_shows_the_private_link_only_when_asked(client):
+    tok = login(client)
+    prep(client, tok, on_render=True)
+    post(client, "/engine/start", tok, next="/website/connect")
+    html = client.get("/website/connect").text
+    assert "Private admin link dikhao" in html
+    r = post(client, "/website/connect/private-link", tok)
+    assert r.status_code == 303
+    assert "Private admin link (sirf tum rakho" in client.get("/website/connect").text

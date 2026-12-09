@@ -148,6 +148,20 @@ def _tree_all(token: str, base: str, entries: list[dict]) -> dict:
     return {"sha": sha} if sha else _tree(token, base, [])
 
 
+def remote_version(token: str, name: str) -> str:
+    """Version number of the code that is on GitHub right now (reads api/app/version.py of <you>/<name>), '' when unknown or the repo is empty.
+    Lets the local app notice OLD code on GitHub by itself (v24.42)."""
+    try:
+        me = _ok(_call(token, "GET", "/user"), "user")["login"]
+        r = _call(token, "GET", f"/repos/{me}/{name}/contents/api/app/version.py")
+        if r.status_code != 200:
+            return ""
+        m = re.search(r'VERSION\s*=\s*"([^"]+)"', base64.b64decode(r.json().get("content", "")).decode("utf-8", "replace"))
+        return m.group(1) if m else ""
+    except (GitError, ValueError, KeyError):
+        return ""
+
+
 def publish(token: str, name: str, private: bool = False, message: str = "AIO Autonomous Business Framework") -> str:
     """Create (or reuse) github.com/<you>/<name> and make its main branch equal to this project's files. Returns the repo URL. Secrets files are never uploaded."""
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", name or ""):

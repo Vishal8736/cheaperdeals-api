@@ -38,6 +38,14 @@ def _dups(db) -> list:
         return []
 
 
+@router.post("/website/connect/private-link", dependencies=[Depends(verify_csrf)])
+def private_link(request: Request, db: Session = Depends(get_db)):
+    """Shows the secret admin link of the Render server once, on this page only (never in the log). Whoever has it can open the login page: keep it private."""
+    u = launch.private_url(db)
+    flash(request, "ok" if u else "warn", ("Private admin link (sirf tum rakho, kisi ko mat do): " + u) if u else "Abhi Render server bana nahi / key save nahi: pehle Start dabao.")
+    return back("/website/connect")
+
+
 @router.post("/website/connect/reset", dependencies=[Depends(verify_csrf)])
 def reset_saved(request: Request, db: Session = Depends(get_db)):
     n = launch.reset_saved(db)
@@ -50,7 +58,7 @@ def connect_page(request: Request, db: Session = Depends(get_db)):
     g = lambda k: S.get(db, k, "")  # noqa: E731
     return page(request, db, "host.html", cli=cli_ctx(db), cli_next="/website/connect", lstate=launch.state(db), llog=launch.log_of(db), live=S.get_bool(db, "host_live"),
                 v={k: g(k) for k in ("host_vercel_url", "host_render_url", "host_repo")}, has_admin=bool(C.read_secret(db, "host_env_admin_enc")),
-                on_render=bool(__import__("os").getenv("RENDER")), pre=_pre(db), det=_det(db), rver=S.get(db, "host_remote_version", ""), lver=VERSION, problems=launch.problems(db), dups=_dups(db))
+                on_render=bool(__import__("os").getenv("RENDER")), site_on_render=launch.site_on_render(db), pre=_pre(db), det=_det(db), rver=S.get(db, "host_remote_version", ""), lver=VERSION, problems=launch.problems(db), dups=_dups(db))
 
 
 def _pre(db) -> dict:

@@ -164,6 +164,10 @@ def create_app(cfg: Config | None = None, runtime: Runtime | None = None) -> Fas
                 db.close()
         return await call_next(request)
 
+    if cfg.private_gate:  # v24.45: added after the other middleware = outermost = runs first
+        from .gate import PrivateGate
+        app.add_middleware(PrivateGate, cfg=cfg)
+
     from .services import shop as _shop
     _shop.configure(cfg.secret_key)
 

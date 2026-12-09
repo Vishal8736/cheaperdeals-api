@@ -54,6 +54,10 @@ class Config:
     # v19: "affiliate" (default: partner links + network earnings) or "dropship" (the older sell-and-ship flow). First boot only; Settings changes it after that.
     business_mode: str = field(default_factory=lambda: "dropship" if os.getenv("BUSINESS_MODE", "affiliate").strip().lower() == "dropship" else "affiliate")
     biz_on: str = field(default_factory=lambda: os.getenv("BIZ_ON", ""))  # v20: comma list of businesses switched on at first boot (affiliate,pod,dropship)
+    # v24.45: "private gate". On Render the shop is the public page at "/" and the admin panel is invisible (404) until the owner opens the
+    # secret link /<slug> once (it sets a signed cookie). PRIVATE_GATE=1 forces it on, =0 off; default: on when running on Render (RENDER env).
+    private_gate: bool = field(default_factory=lambda: os.getenv("PRIVATE_GATE", "").strip() == "1" or (bool(os.getenv("RENDER")) and os.getenv("PRIVATE_GATE", "").strip() != "0"))
+    admin_gate: str = field(default_factory=lambda: os.getenv("ADMIN_GATE", "").strip())  # optional own slug; default is derived from INTERNAL_API_KEY
     dry_run_default: bool = field(default_factory=lambda: _b("DRY_RUN", True))
 
     @property

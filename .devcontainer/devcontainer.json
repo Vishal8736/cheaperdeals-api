@@ -1,0 +1,14 @@
+{
+  "name": "AIO Autonomous Business Framework",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
+  "hostRequirements": { "cpus": 2 },
+  "forwardPorts": [8000],
+  "portsAttributes": { "8000": { "label": "AIO admin", "onAutoForward": "notify" } },
+  "containerEnv": {
+    "CHEAPEDEAL_HOME": "/workspaces/.cheapedeal-data",
+    "CHEAPEDEAL_HOST": "0.0.0.0",
+    "PORT": "8000"
+  },
+  "postCreateCommand": "python3 scripts/local_run.py --setup-only",
+  "postStartCommand": "nohup python3 scripts/codespace_guard.py > /workspaces/.cheapedeal-guard.log 2>&1 &"
+}

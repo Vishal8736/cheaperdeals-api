@@ -538,3 +538,30 @@ Request (verbatim): "इस प्रोजेक्ट से रिलेट�
 - Cause (from the workflow source, not from the annotation text, which the email does not contain): `keepalive.yml` needed the repo variable BACKEND_URL and did `exit 1` when empty; 2-7 s matches that (curl retries would take 20+ s). The variable was lost when the repo was recreated.
 - Fix: URL = BACKEND_URL if set, else https://<repo-name>.onrender.com (Start names the Render service like the repo); an unreachable/waking server is a `::warning::` not a failed run; retries on all errors.
 - Honest limit: the fixed file reaches GitHub only when Start pushes with a token that has the `workflow` scope (`gh auth refresh -h github.com -s workflow`), or when the file is edited on GitHub directly.
+
+## v24.42 - old commits on GitHub updated automatically; no gh commands typed by hand
+Request: "अब इस प्रोजेक्ट में ऐसा अपडेट करो कि जिससे पुराने जो कमिट्स होते हैं उन्हें ये प्रोजेक्ट ऑटोमेटिक अपडेट कर दे। जब इसे लोकल वाला रन फाइल विंडोज पर चलाए तभी सब कुछ सब जगह अपडेट कर दे। खुद से ना gh वाला GitHub का CLI कमांड चला करके खुद से ना करना पड़े।"
+- auto_sync (30 s after local start, then every 30 min) now also reads api/app/version.py from GitHub (`gitpush.remote_version`): an old commit there triggers the push even when Render is current.
+- A logged-out CLI no longer stops it: the project starts the browser login itself (`_need_login`), at most once per 6 h (`auto_login_ts`); setting `auto_gh_login=false` restores the old "only say so" behaviour.
+- Missing `workflow` scope: before pushing, `gh auth status` scopes are read; if absent the project runs `gh auth refresh -h github.com -s repo,workflow` itself (once per 6 h, `gh_refresh_ts`).
+- Assumption: GitHub always needs one browser "Authorize" click for a new scope; this cannot be skipped. Not verified against real accounts.
+
+## v24.43 - Codespaces keeper
+Request: "Eska achha sa aur advance jugad laga do taki jitna ho sake utna der tak ye kaam kare GitHub ke codespace me" (after the Codespaces free-limit note: 120 core-hours = 60 h on 2-core, 12 h/session, 30 min idle).
+- 24x7 in a free Codespace is impossible (720 h vs 60 h); no keep-awake trick is added (against GitHub terms). Real 24x7 stays Render + keepalive.
+- `.devcontainer` (2-core, port 8000, auto setup), `scripts/codespace_guard.py` (restarts the app if it crashes, counts monthly hours, stops the Codespace at 56 h/month or 2 h/session so ~2 h daily fits 60 h), optional `codespace-burst.yml` (daily start; needs secret CODESPACES_TOKEN + variable CODESPACE_NAME).
+- Not verified on a real Codespace/account. Spending limit must be $0 in GitHub settings.
+
+## v24.44 - Google Cloud free VM
+Request: "इसमें गूगल क्लाउड का भी इंटीग्रेशन कर दो ... फ्री टियर में अनलिमिटेड यूज ... गिटहब और ये दोनों मिला करके या जो सबसे बढ़िया हो"
+- Facts (Google docs, fetched Dec 2026): 1 e2-micro/month in us-west1/us-central1/us-east1, 30 GB standard disk, 1 GB egress; hours-based; billing account + card required; limits can change with 30 days' notice. "Unlimited" is not true.
+- Added deploy/gcp (startup.sh + README): systemd service on port 80, 2 GB swap, auto-pull from GitHub every 30 min. Not tested on a real VM.
+
+## v24.45 - everything on Render, admin behind a private link
+Request: "अब ये पूरे फ्रेमवर्क का बैकएंड और फ्रंटएंड सब रेंडर पर होस्ट होगा ... इसके पूरे कंट्रोल का एक्सेस केवल हमें हो, इसमें खास सिक्योरिटी का ध्यान देना और इसमें सभी चीजों का URL होगा चाहे पब्लिक URL हो या प्राइवेट URL दोनों के URLs यूनिक और छोटा हो, फ्री में ही"
+- One Render service, one hostname (free plan allows 750 h/month: a second always-on service would not fit). Public: `https://<name>.onrender.com/` = shop + shop API (`/api/*` same-origin, `/blog`, `/sitemap.xml`, `/robots.txt`). Private: `https://<name>.onrender.com/<slug>` (14 chars, derived one-way from INTERNAL_API_KEY, so Render needs no new setting).
+- `app/gate.py` (PrivateGate, on when running on Render, `PRIVATE_GATE=0/1` overrides): all non-public paths answer a plain 404 until the slug was opened (signed HttpOnly SameSite=Strict 12 h cookie); then the normal login + 2FA + CSRF + rate limit apply. Machine endpoints (/internal, /webhooks, /mcpapi) keep their own protection. noindex, no-store, HSTS on admin responses. On the owner's browser `/` is the dashboard and `/store` the shop.
+- Start no longer deploys to Vercel by default (`host_site_on_render`, default true; "false" = old flow). An existing Vercel site keeps working (its /api rewrite hits public paths) but is no longer updated.
+- The slug is never written to the launch log (logs get shared); the Connect page shows it on a button ("Private admin link dikhao") and diag redacts it.
+- URL length: the hostname comes from the Render service name (existing: `cheaperdeals-api`); renaming is done in the Render dashboard (changes the URL, then run Start again) - not automated. Free Render gives no custom short domain without own domain.
+- Not verified on real Render.

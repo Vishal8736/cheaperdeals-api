@@ -168,12 +168,29 @@ def _store_login(db_factory, which: str, lines: list[str], state: str) -> None:
         db.close()
 
 
-def start_login(db_factory, which: str, background: bool = True) -> None:
-    """Runs `vercel login` / `render login`, which opens the browser; we capture its output so the page can show the link/code."""
+def github_scopes() -> list[str]:
+    """Scopes of the logged-in gh token, read from `gh auth status` ('Token scopes: 'repo', 'workflow''). [] when unknown."""
+    c = cmd_for("github")
+    if c is None:
+        return []
+    try:
+        code, out, err = RUN(c + STATUS_ARGS["github"], timeout=60)
+    except (subprocess.TimeoutExpired, OSError):
+        return []
+    m = re.search(r"Token scopes:\s*(.+)", clean((out or "") + "\n" + (err or "")))
+    return re.findall(r"[A-Za-z_:.-]+", m.group(1).replace("'", " ")) if m else []
+
+
+REFRESH_ARGS = ["auth", "refresh", "-h", "github.com", "-s", "repo,workflow"]
+
+
+def start_login(db_factory, which: str, background: bool = True, args: list[str] | None = None) -> None:
+    """Runs `vercel login` / `render login`, which opens the browser; we capture its output so the page can show the link/code.
+    `args` replaces the login arguments (v24.42: `gh auth refresh -s workflow` is run by the project itself, not typed by the person)."""
     if which == "render":
         repair_render_cfg()
     c = _need(which)
-    cmd = c + LOGIN_ARGS[which]
+    cmd = c + (args or LOGIN_ARGS[which])
     with _LOGIN_LOCK:
         if which in _LOGGING_IN:  # double click: the first login is still waiting for the browser
             return

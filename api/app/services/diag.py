@@ -67,6 +67,13 @@ def refresh_secrets(db) -> None:
             v = ""
         if v and len(v) > 5:
             vals.append(v)
+    try:  # v24.45: the private admin link word is derived from the internal key: hide it like a secret
+        from .. import gate
+        ik = C.read_secret(db, "host_internal_key_enc")
+        if ik:
+            vals.append(gate.slug_for(ik))
+    except Exception:
+        pass
     _known[:] = vals
 
 

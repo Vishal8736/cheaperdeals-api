@@ -2,8 +2,8 @@
 {% from "partials/_macros.html" import csrf with context %}
 {% block title %}Website jodo - AIO Autonomous Business Framework{% endblock %}
 {% block content %}
-<div class="mb-5"><h1 class="display text-3xl font-extrabold">Website jodo (Vercel + Render)</h1>
-  <p class="muted mt-1 max-w-[72ch]">Yahan se tumhari dukaan internet par chadhti hai: pages Vercel par, ye server Render par, code GitHub par, database Neon par (sab free). Kuch bharna nahi: bas chaaron mein browser se login karo, baaki project khud karta hai.</p></div>
+<div class="mb-5"><h1 class="display text-3xl font-extrabold">Website jodo (Render par sab kuch)</h1>
+  <p class="muted mt-1 max-w-[72ch]">Yahan se tumhari dukaan internet par chadhti hai: dukaan aur admin dono Render par (admin ek secret link ke peeche chhupa), code GitHub par, database Neon par (sab free). Kuch bharna nahi: bas chaaron mein browser se login karo, baaki project khud karta hai.</p></div>
 
 {% if problems %}<section class="panel mb-4 max-w-[860px]" id="start-problems" style="border-color:#E3B7B2"><div class="panel-h"><h2 class="display text-lg font-bold">Dhyan do: {{ problems|length }} rukavat/warning</h2><span class="chip chip-warn">Start ke baad ki problems</span></div>
   <div class="panel-b grid gap-3 text-sm">
@@ -54,6 +54,7 @@ function pbAsk(f){
       <form method="post" action="/website/connect/reset" onsubmit="return confirm('Saved Render/Vercel/Neon ke address bhool jaun? Kuch delete nahi hoga; Start dobara sab dhoondh kar jo nahi mila wo banayega.')">{{ csrf() }}<button class="btn btn-ghost btn-sm" title="Kuch delete nahi karta: sirf yaad hatata hai, phir Start naye sire se dekhta hai">Purani yaad hatao</button></form>
       {% if v.host_repo and v.host_render_url %}<form method="post" action="/website/connect/update">{{ csrf() }}<button class="btn btn-ghost btn-sm" title="Is computer ka naya code GitHub par bhejta hai; Render use build karke chalata hai">Render par naya code bhejo</button></form>{% endif %}
       {% if v.host_repo %}<form method="post" action="/website/connect/private">{{ csrf() }}<button class="btn btn-ghost btn-sm" title="GitHub par is project ka repo private kar deta hai (sirf tumhara account dekh sake)">GitHub repo private karo</button></form>{% endif %}
+      {% if site_on_render and v.host_render_url %}<form method="post" action="/website/connect/private-link">{{ csrf() }}<button class="btn btn-ghost btn-sm" title="Render par admin panel chhupa hua hai: ye link khologe tabhi login page dikhega">Private admin link dikhao</button></form>{% endif %}
       {% if has_admin %}<form method="post" action="/website/connect/admin-password">{{ csrf() }}<button class="btn btn-ghost btn-sm">Render admin password dikhao</button></form>{% endif %}</div>
     {% if det and det["items"] %}<div class="text-sm grid gap-1 rounded-lg p-3" style="background:#F6F7F4"><b>Detection: kya pehle se bana hai</b> <span class="help">({{ det.when }}) &mdash; Start jo nahi mila wo khud banata hai</span>
       {% for i in det["items"] %}<div><span class="chip {{ 'chip-ok' if i.state == 'found' else ('chip-warn' if i.state == 'missing' else 'chip-off') }}">{{ 'mila' if i.state == 'found' else ('nahi mila' if i.state == 'missing' else 'pata nahi') }}</span> <b>{{ i.label }}</b>: {{ i.detail }}</div>{% endfor %}</div>{% endif %}
@@ -61,7 +62,7 @@ function pbAsk(f){
       {% for i in pre.checks %}<div><span class="chip {{ 'chip-ok' if i.ok else ('chip-off' if i.ok is none else 'chip-warn') }}">{{ 'OK' if i.ok else ('-' if i.ok is none else 'ruka') }}</span> <b>{{ i.name }}</b>: {{ i.detail }}{% if i.fix %}<br><span class="help">&rarr; {{ i.fix }}</span>{% endif %}</div>{% endfor %}</div>{% endif %}
     {% if rver and rver != lver %}<div class="chip chip-warn" style="display:inline-block">Render par v{{ rver }}, is computer par v{{ lver }}: 'Render par naya code bhejo' dabao.</div>{% endif %}
     {% if llog %}<ol class="text-sm grid gap-1" style="list-style:none;padding:0">{% for lv, m in llog %}<li style="color:{{ {'ok':'#1E7A3A','warn':'#8A5A00','error':'#B3261E'}.get(lv,'inherit') }}">{{ {'ok':'&#10003;','warn':'!','error':'&#10007;'}.get(lv,'&middot;')|safe }} {{ m }}</li>{% endfor %}</ol>{% if lstate == 'error' %}<p class="mt-2 text-sm"><a class="btn btn-ghost btn-sm" href="/diagnostics?cat=cli&h=1">Diagnostics mein poori wajah dekho</a> <a class="btn btn-ghost btn-sm" href="/diagnostics/download?h=6">Report download</a></p>{% endif %}{% endif %}
-    {% if lstate == 'ok' %}<div class="help"><b>Dhyan:</b> Render par bane server ka apna alag database hai: wahan products khali hote hain. <a class="underline" href="{{ v.host_render_url }}" target="_blank" rel="noopener">{{ v.host_render_url }}</a> par admin login karke Import products se products daalo. Dukaan wahi products dikhati hai.</div>{% endif %}
+    {% if lstate == 'ok' %}<div class="help"><b>Dhyan:</b> Render par bane server ka apna alag database hai: wahan products khali hote hain. {% if site_on_render %}"Private admin link dikhao" dabake wo link kholo, phir admin login karke{% else %}<a class="underline" href="{{ v.host_render_url }}" target="_blank" rel="noopener">{{ v.host_render_url }}</a> par admin login karke{% endif %} Import products se products daalo. Dukaan wahi products dikhati hai.</div>{% endif %}
   </div></section>
 {# v24.33: no more location.reload() here - it threw the page back to the top every 4 s. base.html's live refresh already updates this page and keeps the scroll position. #}
 {% endif %}
