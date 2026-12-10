@@ -31,6 +31,9 @@ def run_once(session_factory, path: str) -> dict:
     try:
         out["login_sync"] = launch.sync_admin_login(db)  # v24.47: the login kept on this PC is also set on the Render server
         out["face_reset"] = launch.sync_face_reset(db)
+        out["businesses"] = launch.sync_businesses(db)  # v24.49: POD etc. are switched on at the Render server too
+        from . import aigw
+        out["aigw"] = aigw.push_to_render(db)  # v24.48: free AI provider keys go to the Render server too
         out["url"] = launch.private_url(db)
         out["site"] = S.get(db, "host_vercel_url", "") if not launch.site_on_render(db) else S.get(db, "host_render_url", "")
         out["admin_user"] = "admin"

@@ -121,6 +121,8 @@ def create_app(cfg: Config | None = None, runtime: Runtime | None = None) -> Fas
     _pf.SECRET_KEY = cfg.secret_key
     from .services import assistant as _ai
     _ai.SECRET_KEY = cfg.secret_key
+    from .services import aigw as _aigw
+    _aigw.SESSION_FACTORY = database.SessionLocal
     from .services import traffic as _tr
     _tr.SECRET_KEY = cfg.secret_key
     app.state.connectors = ConnectorManager(database, cfg.secret_key, cfg.connectors_path, allow_files=cfg.allow_connector_upload)
@@ -321,8 +323,10 @@ def create_app(cfg: Config | None = None, runtime: Runtime | None = None) -> Fas
             out.update({"schema_ok": None if miss is None else not miss, "schema_missing": (miss or [])[:10]})
         return out
 
-    from .routers import diagnostics as diag_ui, host, keys as keys_ui, links as links_ui, platforms as platforms_ui, shop_api, support as support_ui, vpshost as vpshost_ui, mcpui, website, agents_ui, analytics, assistant, auth, email as email_ui, catalog, connect, feed, internal, ops, playbook, programs, earnings as earnings_ui, business as business_ui, pod as pod_ui, ebook as ebook_ui, ebook_api, browser as browser_ui, blog_api, traffic as traffic_ui, pnl as pnl_ui, video as video_ui, ads as ads_ui, strategy, ui, users, webhooks, coder as coder_ui, face as face_ui
+    from .routers import diagnostics as diag_ui, host, keys as keys_ui, links as links_ui, platforms as platforms_ui, shop_api, support as support_ui, vpshost as vpshost_ui, mcpui, website, agents_ui, analytics, assistant, auth, email as email_ui, catalog, connect, feed, internal, ops, playbook, programs, earnings as earnings_ui, business as business_ui, pod as pod_ui, ebook as ebook_ui, ebook_api, browser as browser_ui, blog_api, traffic as traffic_ui, pnl as pnl_ui, video as video_ui, ads as ads_ui, strategy, ui, users, webhooks, coder as coder_ui, face as face_ui, aiapi as aiapi_ui, aigw_ui
     app.include_router(auth.router)
+    app.include_router(aiapi_ui.router)
+    app.include_router(aigw_ui.router)
     app.include_router(face_ui.login_router)
     app.include_router(face_ui.router)
     app.include_router(webhooks.router)

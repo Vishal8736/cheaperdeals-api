@@ -220,3 +220,21 @@ def face_reset(db: Session = Depends(get_db)):
     from ..services import face as F
     F.save(db, [])
     return {"ok": True}
+
+
+@router.post("/businesses")
+def businesses(body: dict, db: Session = Depends(get_db)):
+    """The owner's PC says which businesses run on this server (affiliate / pod / dropship / ebook) (v24.49)."""
+    from ..services import mode as MODE
+    on = {str(x) for x in (body.get("on") or []) if isinstance(body, dict)}
+    for k in MODE.KEYS:
+        MODE.set_on(db, k, k in on)
+    db.commit()
+    return {"ok": True, "on": sorted(k for k in MODE.KEYS if MODE.is_on(db, k))}
+
+
+@router.post("/aigw-config")
+def aigw_config(body: dict, db: Session = Depends(get_db)):
+    """The owner's PC sends its free AI provider keys here (this server runs the agents and has its own database) (v24.48)."""
+    from ..services import aigw
+    return {"ok": True, "keys": aigw.import_(db, body if isinstance(body, dict) else {})}

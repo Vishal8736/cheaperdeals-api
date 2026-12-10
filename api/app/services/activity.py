@@ -176,7 +176,7 @@ def _server(db: Session) -> dict:
     return info
 
 
-def attention(c: dict) -> list[str]:
+def attention(c: dict, on=None) -> list[str]:
     """Plain-language 'look here' flags, derived only from the numbers above."""
     out: list[str] = []
     d, p, e, a = c.get("dropship", {}), c.get("pod", {}), c.get("ebook", {}), c.get("agents", {})
@@ -187,14 +187,20 @@ def attention(c: dict) -> list[str]:
     if d.get("open_alerts"):
         out.append(f"{d['open_alerts']} alert abhi khule hain (Alerts page).")
     if p and "error" not in p:
-        if p.get("designs_total", 0) == 0:
-            out.append("POD: abhi tak ek bhi design nahi bana.")
+        if on is not None and "pod" not in on:
+            out.append("POD business BAND hai, isliye design nahi ban raha (AI ki zaroorat nahi). Businesses page par POD ON karo; Start par Render par bhi chalu ho jata hai.")
+        elif p.get("designs_total", 0) == 0:
+            out.append("POD: abhi tak ek bhi design nahi bana (chalu hai; POD page par product type aur Printful/Printify connection check karo).")
         elif p.get("designs_window", 0) and not p.get("items_listed_window"):
             out.append("POD: design bane par koi product list nahi hua (Printful/Printify connection ya store check karo).")
         if p.get("items_by_status", {}).get("error"):
             out.append(f"POD: {p['items_by_status']['error']} item error me hain: " + "; ".join(p.get("recent_errors", [])[:2]))
     if e and "error" not in e and e.get("ebooks_total", 0) == 0:
-        out.append("Ebook: abhi tak koi ebook nahi bani (ya ebook business band hai).")
+        out.append("Ebook business BAND hai (Businesses page par ON karo)." if on is not None and "ebook" not in on else "Ebook: chalu hai par abhi tak koi ebook nahi bani.")
+    if d.get("products_total") == 0 and on is not None and not ({"dropship", "affiliate"} & set(on)):
+        out.append("Koi product business ON nahi: ads/video agents ke paas banane ko kuch nahi.")
+    elif d.get("products_total") == 0:
+        out.append("Abhi 0 products: ads/video agents isiliye 'koi naya draft nahi' likhte hain. Import products se products daalo.")
     bad = [f"{k} ({v['error']} fail)" for k, v in a.items() if isinstance(v, dict) and v.get("error")]
     if bad:
         out.append("Agents jo fail hue: " + ", ".join(bad))
@@ -293,8 +299,17 @@ def report(db: Session, hours: int = 24, events: int = 40) -> str:
     L.append("")
 
     head("DHYAN DENE WALI BAATEN")
-    flags = attention(c)
+    flags = attention(c, srv.get("businesses_on"))
     L += [f"  - {f}" for f in flags] or ["  koi nahi: upar ke numbers me abhi koi saaf dikkat nahi dikhti."]
+    L.append("")
+
+    head("KHULE ALERTS (kya hain, kab se)")
+    try:
+        from .. import models as M
+        al = db.query(M.Alert).filter(M.Alert.resolved.is_(False)).order_by(M.Alert.id.desc()).limit(10).all()
+        L += [f"  {a.created_at:%d %b %H:%M} [{a.level}] {a.source}: {(a.message or '')[:220]}" for a in al] or ["  koi nahi"]
+    except Exception as ex:
+        L.append(f"  (alerts nahi padh paya: {type(ex).__name__})")
     L.append("")
 
     head(f"SAB AGENTS KE AAKHRI {events} ACTIONS (naya pehle)")
@@ -334,7 +349,11 @@ def log_digest(db: Session, hours: int = 24) -> list[str]:
     ag = c.get("agents", {})
     if isinstance(ag, dict) and "error" not in ag:
         put("agents", "; ".join(f"{k} runs={v['runs']} err={v['error']} done={v['processed']}" for k, v in sorted(ag.items())) or "no runs in window")
-    for f in attention(c):
+    try:
+        on = _server(db).get("businesses_on")
+    except Exception:
+        on = None
+    for f in attention(c, on):
         log.warning(f"ACTIVITY attention: {f}", extra={"cat": "activity"})
     return lines
 

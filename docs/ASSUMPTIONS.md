@@ -579,3 +579,17 @@ Request: "esme jo defalt password hai esko aur username ko change kar do ye naya
 - Face lock = WebAuthn platform authenticator (Windows Hello face / Face ID / Android face unlock), user verification required, own minimal verifier on `cryptography` (ES256 + RS256, attestation none, counter check, single-use challenge). NOT camera-photo face recognition (a photo defeats it). Per website address (localhost and Render each need one registration). With no face enrolled, Windows Hello may fall back to fingerprint/PIN.
 - Recovery: `run_local.bat --disable-face` clears local and (next start) Render via `/internal/face-reset`.
 - Not tested on a real device; tested with a software authenticator.
+
+## v24.48 - built-in AI Gateway (free LLM API tool)
+Request: add a free LLM-API tool (or a more advanced one) into the project itself instead of downloading one from GitHub; its URL private-in-public (only this project can use it); all models listed and supported.
+- Built `services/aigw.py` + `/aiapi/v1` (OpenAI-compatible: /models, /chat/completions incl. tools; stream=true is answered as a finished event stream) + admin page `/aigateway`. Providers (official free tiers, user adds a free key each): Groq, Cerebras, Google Gemini, OpenRouter (free models), Mistral, NVIDIA NIM, GitHub Models, plus up to 5 custom OpenAI-style providers. Base URLs taken from a March-2026 list, not verified live. "auto" picks a model per provider and falls over to the next provider on 429/5xx/timeouts (cooldown 60 s; 10 min on bad key).
+- Private: the project's own AI calls the gateway in-process (Base URL `aigw://local`, no network, no token). The public address needs the gateway token and answers 404 otherwise; it is a public prefix of the PrivateGate (like /mcpapi). Keys are stored sealed and pushed to the Render server (/internal/aigw-config) at the online sync, because Render runs the agents with its own database.
+- Deliberately NOT built: "no-key" tools that borrow other websites' chat pages (gpt4free style): terms violation, unreliable, security risk. Limits of free tiers change; "all models" means every chat model each provider lists for the user's key.
+- Not tested against any real provider.
+
+## v24.49
+Request (verbatim): "en sabhi chijo ko fix aur inhance kar ke updated zip do" (after the Render diagnostics: all counts 0, POD never ran, dashboard 5-6 s).
+- Root cause of "POD framework kaam nahi kiya": NOT the missing AI provider (pod_designer falls back to its built-in slogan bank). Only `affiliate` was ON in the Render server's own database, and the pod job only runs when `biz_pod_on` is true.
+- Fix: setting `host_biz_on` (default `affiliate,pod`, editable with checkboxes on the Render-hosting page) is pushed to the Render server by the online Start through `/internal/businesses` (once per change; old server code = retried next time). ASSUMPTION: default includes pod because the owner asked for the POD framework to run; untick it on the page to stop that.
+- Dashboard 5-6 s: 82 DB queries per page, 33 of them one-by-one settings lookups (each a round trip to the remote Postgres). Settings are now read as one table per transaction after a few single lookups (cache dropped at transaction end and on every write). 82 -> 54 queries. Not measured against the real Neon database.
+- Diagnostics: says whether POD/ebook/product businesses are OFF (instead of the generic "no design made"), and lists the open alerts with their text.

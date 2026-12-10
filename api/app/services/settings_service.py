@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from decimal import Decimal
 
+from sqlalchemy import event
 from sqlalchemy.orm import Session
 
 from ..config import Config
@@ -47,16 +48,38 @@ def ensure_defaults(db: Session, cfg: Config) -> None:
     db.commit()
 
 
+_CK, _NK = "_settings_cache", "_settings_gets"
+
+
+@event.listens_for(Session, "after_transaction_end")
+def _drop_cache(session, transaction):  # v24.49: the per-request copy of the settings never outlives its transaction
+    session.info.pop(_CK, None)
+    session.info.pop(_NK, None)
+
+
 def get(db: Session, key: str, default: str = "") -> str:
-    row = db.get(Setting, key)
-    if row is not None:
-        return row.value
+    """v24.49: a dashboard asked for ~33 different settings one by one (33 round trips; on a remote Postgres that was ~5 s per page).
+    After a few single lookups in one transaction the whole table is read once and the rest answer from memory."""
+    cache = db.info.get(_CK)
+    if cache is None:
+        n = db.info.get(_NK, 0) + 1
+        db.info[_NK] = n
+        if n > 4:
+            cache = db.info[_CK] = {k: v for k, v in db.query(Setting.key, Setting.value).all()}
+    if cache is not None:
+        if key in cache:
+            return cache[key]
+    else:
+        row = db.get(Setting, key)
+        if row is not None:
+            return row.value
     if key in DEFINITIONS:
         return DEFINITIONS[key][0]
     return default
 
 
 def set_value(db: Session, key: str, value: str) -> None:
+    db.info.pop(_CK, None)
     row = db.get(Setting, key)
     if row is None:
         db.add(Setting(key=key, value=str(value)))

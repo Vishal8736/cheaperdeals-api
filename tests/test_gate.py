@@ -81,3 +81,11 @@ def test_gate_is_off_by_default_on_a_pc(tmp_path, monkeypatch):
     assert Config(app_env="test", database_url="sqlite://", secret_key="s" * 32, internal_api_key=KEY, admin_password="x" * 12).private_gate is True
     monkeypatch.setenv("PRIVATE_GATE", "0")
     assert Config(app_env="test", database_url="sqlite://", secret_key="s" * 32, internal_api_key=KEY, admin_password="x" * 12).private_gate is False
+
+
+def test_ai_gateway_address_is_reachable_with_its_token_even_behind_the_gate(gc):
+    from app.services import aigw
+    with gc.app.state.database.SessionLocal() as db:
+        tok = aigw.token(db)
+    assert gc.get("/aiapi/v1/models", headers={"Authorization": "Bearer " + tok}).status_code == 200  # public prefix: no admin cookie needed
+    assert gc.get("/aiapi/v1/models").status_code == 404 and gc.get("/aigateway").status_code == 404  # the admin page stays hidden

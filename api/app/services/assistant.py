@@ -89,7 +89,7 @@ def models_of(c: dict) -> list[str]:
 
 def configured(db: Session) -> bool:
     c = config(db)
-    local = c["base_url"].startswith(("http://localhost", "http://127.0.0.1"))
+    local = c["base_url"].startswith(("http://localhost", "http://127.0.0.1", "aigw://"))
     return bool(c["base_url"] and models_of(c) and (c["key"] or local))
 
 
@@ -97,7 +97,7 @@ def save_config(db: Session, base_url: str, api_key: str, model: str, style: str
     errs = []
     base_url = base_url.strip().rstrip("/")
     model = ", ".join(models_of({"model": model}))[:2000]
-    if base_url and not base_url.lower().startswith(("http://", "https://")):
+    if base_url and not base_url.lower().startswith(("http://", "https://", "aigw://")):
         errs.append("Base URL http:// ya https:// se shuru hona chahiye.")
     if style not in ("openai", "anthropic"):
         errs.append("API style openai ya anthropic hona chahiye.")
@@ -226,6 +226,12 @@ def _web_only(url: str) -> None:
 def _http(url: str, headers: dict, payload: dict) -> dict:
     if HTTP is not None:
         return HTTP(url, headers, payload)
+    if url.startswith("aigw://"):  # v24.48: the built-in AI gateway, called inside this process (private: no network, no token)
+        from . import aigw
+        try:
+            return aigw.local_chat(payload)
+        except aigw.GwError as e:
+            raise AIError(str(e), code=e.status, body=str(e))
     _web_only(url)
     req = urllib.request.Request(url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json", "Accept": "application/json", "User-Agent": UA, **headers}, method="POST")
     try:
@@ -411,6 +417,12 @@ NOT_CHAT = re.compile(r"embed|whisper|tts|dall-?e|moderation|image|audio|rerank|
 def _get(url: str, headers: dict) -> dict:
     if HTTP_GET is not None:
         return HTTP_GET(url, headers)
+    if url.startswith("aigw://"):
+        from . import aigw
+        try:
+            return aigw.local_models()
+        except aigw.GwError as e:
+            raise AIError(str(e), code=e.status, body=str(e))
     _web_only(url)
     req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": UA, **headers}, method="GET")
     try:
@@ -426,7 +438,7 @@ def _get(url: str, headers: dict) -> dict:
 def list_models(base_url: str, key: str, style: str) -> list[dict]:
     """-> [{id, chat}] sorted. Works with OpenAI-compatible providers (GET {base}/models) and Anthropic (GET {base}/v1/models)."""
     base = (base_url or "").strip().rstrip("/")
-    if not base.lower().startswith(("http://", "https://")):
+    if not base.lower().startswith(("http://", "https://", "aigw://")):
         raise AIError("Pehle Base URL bharo (http:// ya https:// se shuru).")
     if style == "anthropic":
         url = base + ("/models" if base.endswith("/v1") else "/v1/models") + "?limit=1000"

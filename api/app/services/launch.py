@@ -104,6 +104,32 @@ def sync_admin_login(db) -> str:
     return "pending"  # old server code (404) or a refusal: tried again at the next sync
 
 
+def sync_businesses(db) -> str:
+    """v24.49: the Render server has its own database, and only `affiliate` is ON there at first, so POD (and the other agents) never started. The
+    businesses chosen on this PC (setting host_biz_on, default affiliate + pod) are switched on there, and the others off. Once per change;
+    a server on old code (404) is retried at the next sync. Returns 'set' / 'same' / 'pending' / 'skip'."""
+    import hashlib
+    import os
+    from . import mode as MODE
+    backend, key = S.get(db, "host_render_url", ""), C.read_secret(db, "host_internal_key_enc")
+    if os.getenv("RENDER") or not (backend and key):
+        return "skip"
+    on = sorted({x.strip() for x in S.get(db, "host_biz_on", "affiliate,pod").split(",") if x.strip() in MODE.KEYS})
+    fp = hashlib.sha256(",".join(on).encode()).hexdigest()[:16]
+    if S.get(db, "host_biz_fp", "") == fp:
+        return "same"
+    try:
+        r = C.client().post(backend.rstrip("/") + "/internal/businesses", json={"on": on}, headers={"X-Internal-Key": key}, timeout=20)
+    except httpx.HTTPError:
+        return "pending"
+    if r.status_code == 200 and r.json().get("ok"):
+        S.set_value(db, "host_biz_fp", fp)
+        db.commit()
+        _log(db, "Render server par ye business chalu kiye: " + (", ".join(on) or "koi nahi") + ".", "ok")
+        return "set"
+    return "pending"
+
+
 def sync_face_reset(db) -> str:
     """`run_local.bat --disable-face` cleared this PC's face lock and set a flag: do the same on the Render server (v24.47)."""
     if S.get(db, "face_reset_pending", "") != "true":

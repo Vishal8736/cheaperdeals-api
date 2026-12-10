@@ -46,6 +46,19 @@ def private_link(request: Request, db: Session = Depends(get_db)):
     return back("/website/connect")
 
 
+@router.post("/website/connect/businesses", dependencies=[Depends(verify_csrf)])
+async def pick_businesses(request: Request, db: Session = Depends(get_db)):
+    """Which businesses run on the Render server (v24.49). Sent there at the next Start."""
+    from ..services import mode as MODE
+    form = await request.form()
+    on = [k for k in MODE.KEYS if form.get("biz_" + k)]
+    S.set_value(db, "host_biz_on", ",".join(on))
+    S.set_value(db, "host_biz_fp", "")
+    db.commit()
+    flash(request, "ok", "Render par chalne wale business: " + (", ".join(on) or "koi nahi") + ". Ab Start dabao, wahan chalu ho jayenge.")
+    return back("/website/connect")
+
+
 @router.post("/website/connect/reset", dependencies=[Depends(verify_csrf)])
 def reset_saved(request: Request, db: Session = Depends(get_db)):
     n = launch.reset_saved(db)
@@ -58,7 +71,7 @@ def connect_page(request: Request, db: Session = Depends(get_db)):
     g = lambda k: S.get(db, k, "")  # noqa: E731
     return page(request, db, "host.html", cli=cli_ctx(db), cli_next="/website/connect", lstate=launch.state(db), llog=launch.log_of(db), live=S.get_bool(db, "host_live"),
                 v={k: g(k) for k in ("host_vercel_url", "host_render_url", "host_repo")}, has_admin=bool(C.read_secret(db, "host_env_admin_enc")),
-                on_render=bool(__import__("os").getenv("RENDER")), site_on_render=launch.site_on_render(db), pre=_pre(db), det=_det(db), rver=S.get(db, "host_remote_version", ""), lver=VERSION, problems=launch.problems(db), dups=_dups(db))
+                on_render=bool(__import__("os").getenv("RENDER")), site_on_render=launch.site_on_render(db), biz_on=[x.strip() for x in S.get(db, "host_biz_on", "affiliate,pod").split(",") if x.strip()], pre=_pre(db), det=_det(db), rver=S.get(db, "host_remote_version", ""), lver=VERSION, problems=launch.problems(db), dups=_dups(db))
 
 
 def _pre(db) -> dict:
