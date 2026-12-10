@@ -78,6 +78,51 @@ def private_url(db, backend: str = "") -> str:
     return backend.rstrip("/") + "/" + gate.slug_for(key)
 
 
+def sync_admin_login(db) -> str:
+    """v24.47: the admin login typed on this PC (ADMIN_USERNAME / ADMIN_PASSWORD, e.g. in local.env) is also set on the Render server, over the
+    X-Internal-Key channel (stored there as a bcrypt hash). Done once per change; a server still on old code (404) is retried at the next sync.
+    Returns 'set' / 'same' / 'pending' / 'skip'."""
+    import hashlib
+    import os
+    user, pw = os.getenv("ADMIN_USERNAME", ""), os.getenv("ADMIN_PASSWORD", "")
+    backend, key = S.get(db, "host_render_url", ""), C.read_secret(db, "host_internal_key_enc")
+    if os.getenv("RENDER") or not (user and pw and backend and key) or len(pw) < 10:
+        return "skip"
+    fp = hashlib.sha256(f"{user}\0{pw}".encode()).hexdigest()[:16]
+    if S.get(db, "host_admin_login_fp", "") == fp:
+        return "same"
+    try:
+        r = C.client().post(backend.rstrip("/") + "/internal/admin-login", json={"username": user, "password": pw}, headers={"X-Internal-Key": key}, timeout=20)
+    except httpx.HTTPError:
+        return "pending"
+    if r.status_code == 200 and r.json().get("ok"):
+        S.set_value(db, "host_admin_login_fp", fp)
+        C.save_secret(db, "host_env_admin_enc", pw)
+        db.commit()
+        _log(db, "Render server ka admin login badal diya (jo tumne is PC par rakha hai wahi).", "ok")
+        return "set"
+    return "pending"  # old server code (404) or a refusal: tried again at the next sync
+
+
+def sync_face_reset(db) -> str:
+    """`run_local.bat --disable-face` cleared this PC's face lock and set a flag: do the same on the Render server (v24.47)."""
+    if S.get(db, "face_reset_pending", "") != "true":
+        return "skip"
+    backend, key = S.get(db, "host_render_url", ""), C.read_secret(db, "host_internal_key_enc")
+    if not backend or not key:
+        return "skip"
+    try:
+        r = C.client().post(backend.rstrip("/") + "/internal/face-reset", headers={"X-Internal-Key": key}, timeout=20)
+    except httpx.HTTPError:
+        return "pending"
+    if r.status_code == 200:
+        S.set_value(db, "face_reset_pending", "")
+        db.commit()
+        _log(db, "Render server ka face lock bhi hata diya.", "ok")
+        return "done"
+    return "pending"
+
+
 def _scrub(db, text: str) -> str:
     """Hide every secret before it reaches the page (same rules as the log files)."""
     diag.refresh_secrets(db)

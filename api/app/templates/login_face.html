@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Face lock - AIO Autonomous Business Framework</title>
+<link rel="stylesheet" href="/static/app.css">
+<style>.wrap{min-height:100vh;display:grid;place-items:center;padding:1rem}.label-card{width:100%;max-width:400px;background:#fff;border:1px solid var(--line);border-radius:4px;box-shadow:0 0 0 6px var(--paper),0 0 0 8px var(--ink)}</style>
+</head><body>
+<div class="wrap"><div class="label-card" style="padding:1.5rem;text-align:center">
+  <h1 class="display" style="font-size:1.35rem;font-weight:700;margin:0 0 .6rem">Face lock</h1>
+  <p class="help" id="msg">Password sahi tha. Ab apne device ka face / fingerprint / PIN se pehchaan karo.</p>
+  <div class="flash flash-error" id="err" role="alert" style="display:none"></div>
+  <button class="btn btn-accent" id="go" style="width:100%;margin-top:1rem">Face se kholo</button>
+  <p class="help" style="margin-top:1rem"><a href="/login">Wapas login</a></p>
+</div></div>
+<script>
+function b64d(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';var b=atob(s),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a.buffer}
+function b64e(buf){var a=new Uint8Array(buf),s='';for(var i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function fail(t){var e=document.getElementById('err');e.textContent=t;e.style.display='block'}
+async function go(){
+  document.getElementById('err').style.display='none';
+  if(!window.PublicKeyCredential){fail('Is browser mein face lock nahi chalta (Chrome/Edge use karo, https ya localhost par).');return}
+  try{
+    var o=await (await fetch('/login/face/options',{method:'POST'})).json();
+    if(!o.ok){fail(o.error);return}
+    var pk=o.publicKey;pk.challenge=b64d(pk.challenge);pk.allowCredentials.forEach(function(c){c.id=b64d(c.id)});
+    var a=await navigator.credentials.get({publicKey:pk});
+    var r=await fetch('/login/face/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:b64e(a.rawId),authenticatorData:b64e(a.response.authenticatorData),clientDataJSON:b64e(a.response.clientDataJSON),signature:b64e(a.response.signature)})});
+    var j=await r.json();
+    if(j.ok){location.href=j.next||'/'}else{fail(j.error||'Pass nahi hua')}
+  }catch(e){fail('Face check ruk gaya: '+(e&&e.message||e))}
+}
+document.getElementById('go').addEventListener('click',go);
+</script>
+</body></html>

@@ -572,3 +572,10 @@ Request: "jab hamne eske start file ko click kar ke start kiya tab ye local host
 - Start file: once repo + Render address are saved (first Start done), `run_local.bat` starts the local app only for one sync (`online.run_once` -> `launch.auto_sync`, no agents/scheduler/self-tests), prints the Render admin login, opens the private Render link and stops. Escape hatch: `--local`, env CHEAPEDEAL_LOCAL=1 or setting online_only=false. First-ever Start still needs the local UI (CLI logins, keys).
 - If the sync fails the old online copy is opened with a warning; if no private link exists the normal local app starts.
 - Honest limit: the very first hosting still runs through the local app once; and a PC is needed whenever new code must be pushed (the sync is the PC's job). Not verified on real Render/Vercel.
+
+## v24.47 - own login + face lock
+Request: "esme jo defalt password hai esko aur username ko change kar do ye naya username ... aur password ... set kar do aur esme face lock bhe laga do"
+- The new username/password are in `local.env` only (gitpush skips that file, so the public repo never sees them). They are NOT written in code, tests or docs. `run_local.bat` reads local.env; the same login is pushed to the Render server over the X-Internal-Key channel (`/internal/admin-login`, stored as bcrypt hash in settings `admin_login_ov`; overrides the env login) at the next online sync. A password typed in chat is exposed to that chat: change it later in local.env if wanted.
+- Face lock = WebAuthn platform authenticator (Windows Hello face / Face ID / Android face unlock), user verification required, own minimal verifier on `cryptography` (ES256 + RS256, attestation none, counter check, single-use challenge). NOT camera-photo face recognition (a photo defeats it). Per website address (localhost and Render each need one registration). With no face enrolled, Windows Hello may fall back to fingerprint/PIN.
+- Recovery: `run_local.bat --disable-face` clears local and (next start) Render via `/internal/face-reset`.
+- Not tested on a real device; tested with a software authenticator.

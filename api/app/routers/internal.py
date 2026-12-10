@@ -195,3 +195,28 @@ def add_connection(body: ConnIn, request: Request, db: Session = Depends(get_db)
     ok, msg = m.test(db, conn)
     db.commit()
     return {"ok": ok, "message": msg[:200]}
+
+
+class AdminLoginIn(BaseModel):
+    username: str
+    password: str
+
+
+@router.post("/admin-login")
+def admin_login(body: AdminLoginIn, db: Session = Depends(get_db)):
+    """The owner's PC sets this server's admin login (v24.47). Stored as a bcrypt hash; the env password stays as a fallback only until this is set."""
+    from ..security import hash_password
+    from ..services import settings_service as S
+    if len(body.username) < 3 or len(body.password) < 10 or len(body.username) > 64 or len(body.password) > 72:
+        return {"ok": False, "error": "username 3-64, password 10-72 characters"}
+    S.set_value(db, "admin_login_ov", json.dumps({"user": body.username, "hash": hash_password(body.password)}))
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/face-reset")
+def face_reset(db: Session = Depends(get_db)):
+    """Lost phone/PC? The owner's PC clears all face-lock devices of this server (v24.47)."""
+    from ..services import face as F
+    F.save(db, [])
+    return {"ok": True}

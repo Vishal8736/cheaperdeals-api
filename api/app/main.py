@@ -321,8 +321,10 @@ def create_app(cfg: Config | None = None, runtime: Runtime | None = None) -> Fas
             out.update({"schema_ok": None if miss is None else not miss, "schema_missing": (miss or [])[:10]})
         return out
 
-    from .routers import diagnostics as diag_ui, host, keys as keys_ui, links as links_ui, platforms as platforms_ui, shop_api, support as support_ui, vpshost as vpshost_ui, mcpui, website, agents_ui, analytics, assistant, auth, email as email_ui, catalog, connect, feed, internal, ops, playbook, programs, earnings as earnings_ui, business as business_ui, pod as pod_ui, ebook as ebook_ui, ebook_api, browser as browser_ui, blog_api, traffic as traffic_ui, pnl as pnl_ui, video as video_ui, ads as ads_ui, strategy, ui, users, webhooks, coder as coder_ui
+    from .routers import diagnostics as diag_ui, host, keys as keys_ui, links as links_ui, platforms as platforms_ui, shop_api, support as support_ui, vpshost as vpshost_ui, mcpui, website, agents_ui, analytics, assistant, auth, email as email_ui, catalog, connect, feed, internal, ops, playbook, programs, earnings as earnings_ui, business as business_ui, pod as pod_ui, ebook as ebook_ui, ebook_api, browser as browser_ui, blog_api, traffic as traffic_ui, pnl as pnl_ui, video as video_ui, ads as ads_ui, strategy, ui, users, webhooks, coder as coder_ui, face as face_ui
     app.include_router(auth.router)
+    app.include_router(face_ui.login_router)
+    app.include_router(face_ui.router)
     app.include_router(webhooks.router)
     app.include_router(internal.router)
     app.include_router(feed.router)

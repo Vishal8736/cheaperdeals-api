@@ -329,6 +329,17 @@ def main() -> None:
         say("2FA is OFF now. Start the app normally and log in with your password.")
         return
 
+    if "--disable-face" in args:  # lost the phone/PC that had the face lock: clear it here, and on the Render server at the next start
+        import sqlite3
+        con = sqlite3.connect(env_vars.get("DATABASE_URL", "").replace("sqlite:///", "", 1))
+        for k, v in (("face_creds", "[]"), ("face_reset_pending", "true")):
+            if con.execute("UPDATE settings SET value=? WHERE key=?", (v, k)).rowcount == 0:
+                con.execute("INSERT INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))", (k, v))
+        con.commit()
+        con.close()
+        say("Face lock band kar diya. Render ka bhi agle run_local.bat par apne aap hat jayega.")
+        return
+
     port = int(os.environ.get("PORT") or os.environ.get("CHEAPEDEAL_PORT") or 0) or free_port()
     (ROOT / "connectors").mkdir(exist_ok=True)
     env = {**os.environ, **env_vars, "CHEAPEDEAL_NO_DOTENV": "1", "PYTHONUNBUFFERED": "1", "PUBLIC_URL": os.environ.get("CHEAPEDEAL_PUBLIC_URL") or f"http://localhost:{port}",

@@ -29,6 +29,8 @@ def run_once(session_factory, path: str) -> dict:
     out = {"reason": reason, "ok": reason in OK_WORDS}
     db = session_factory()
     try:
+        out["login_sync"] = launch.sync_admin_login(db)  # v24.47: the login kept on this PC is also set on the Render server
+        out["face_reset"] = launch.sync_face_reset(db)
         out["url"] = launch.private_url(db)
         out["site"] = S.get(db, "host_vercel_url", "") if not launch.site_on_render(db) else S.get(db, "host_render_url", "")
         out["admin_user"] = "admin"

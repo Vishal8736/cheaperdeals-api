@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Face lock - AIO Autonomous Business Framework{% endblock %}
+{% block content %}
+<div class="max-w-2xl"><form style="display:none">{{ csrf() }}</form>
+  <h1 class="display text-3xl font-extrabold">Face lock</h1>
+  <p class="help">Password ke baad device ka face / fingerprint / PIN poochha jayega (Windows Hello, Face ID, Android face unlock). Tumhara chehra kahin bheja ya save nahi hota: server ko sirf ek digital signature milta hai. Camera ki photo se login nahi hota, kyunki wo photo dikha kar tod diya jata hai.</p>
+  <p class="help">Ye address ({{ rp }}) ke liye alag se lagta hai: local aur Render dono par ek-ek baar lagao. Windows Hello mein face set na ho to wo PIN/fingerprint maangega.</p>
+  <div class="card" style="padding:1rem;margin:1rem 0">
+    <h2 class="font-bold">Is address par laage devices</h2>
+    {% for c in creds %}
+    <form method="post" action="/face/remove" style="display:flex;gap:.6rem;align-items:center;margin:.5rem 0">{{ csrf() }}<input type="hidden" name="cid" value="{{ c.id }}"><span>{{ c.name }}</span><button class="btn btn-ghost btn-sm" onclick="return confirm('Hata dun?')">Hatao</button></form>
+    {% else %}<p class="muted">Abhi koi nahi. Face lock band hai.</p>{% endfor %}
+    <button class="btn btn-accent" id="reg" style="margin-top:.6rem">{{ "Aur device jodo" if creds else "Face lock lagao" }}</button>
+    <div class="flash flash-error" id="ferr" style="display:none;margin-top:.6rem"></div>
+  </div>
+  <p class="help">Device kho gaya? PC par <code>run_local.bat --disable-face</code> chalao: local aur Render dono ka face lock hat jata hai.</p>
+</div>
+<script>
+function b64d(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';var b=atob(s),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a.buffer}
+function b64e(buf){var a=new Uint8Array(buf),s='';for(var i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+var CSRF=document.querySelector('input[name=csrf_token]');
+document.getElementById('reg').addEventListener('click',async function(){
+  var e=document.getElementById('ferr');e.style.display='none';
+  try{
+    if(!window.PublicKeyCredential)throw new Error('Is browser mein face lock nahi chalta (Chrome/Edge, https ya localhost chahiye).');
+    var h={'X-CSRF-Token':CSRF?CSRF.value:'','Content-Type':'application/json'};
+    var o=await (await fetch('/face/register/options',{method:'POST',headers:h})).json();
+    var pk=o.publicKey;pk.challenge=b64d(pk.challenge);pk.user.id=b64d(pk.user.id);pk.excludeCredentials.forEach(function(c){c.id=b64d(c.id)});
+    var c=await navigator.credentials.create({publicKey:pk});
+    var r=await (await fetch('/face/register/verify',{method:'POST',headers:h,body:JSON.stringify({attestationObject:b64e(c.response.attestationObject),clientDataJSON:b64e(c.response.clientDataJSON),name:navigator.platform||'Device'})})).json();
+    if(r.ok)location.reload();else throw new Error(r.error);
+  }catch(x){e.textContent=x.message||String(x);e.style.display='block'}
+});
+</script>
+{% endblock %}
