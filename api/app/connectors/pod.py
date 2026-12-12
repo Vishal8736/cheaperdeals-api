@@ -146,7 +146,7 @@ class PrintfulSupplier:
         cost = self.base_cost(sv)
         return SupplierProductInfo(vid=str(vid), stock=999, price=cost)
 
-    def publish_design(self, *, spec: dict, title: str, description: str, markup: Decimal, design_url: str, **_: object) -> str:
+    def publish_design(self, *, spec: dict, title: str, description: str, markup: Decimal, design_url: str, n_colors: int = 1, **_: object) -> str:
         """Create a sync product at Printful: find the catalog product by words, pick variants, upload by public design URL. Returns the sync product id."""
         from ..services import pod_publish as PP
         self._store()
@@ -156,7 +156,7 @@ class PrintfulSupplier:
             raise SupplierError(f"Printful catalog mein '{spec['label']}' nahi mila.")
         det = (self._get(f"/products/{prod['id']}", "Printful product").get("result")) or {}
         vs = [v for v in det.get("variants") or [] if v.get("in_stock", True) and parse_price(v.get("price")) is not None]
-        pick = PP.pick_variants(vs, spec)
+        pick = PP.pick_variants(vs, spec, n_colors=n_colors)
         if not pick:
             raise SupplierError(f"Printful '{prod.get('title')}' ke variants stock mein nahi.")
         body = {"sync_product": {"name": title, "thumbnail": design_url},
@@ -247,7 +247,7 @@ class PrintifySupplier:
                 return SupplierProductInfo(vid=vid, stock=999 if v.get("is_available", True) and v.get("is_enabled", True) else 0, price=(Decimal(str(v["cost"])) / 100).quantize(Decimal("0.01")))
         raise SupplierError("Printify: ye variant ab nahi mila.")
 
-    def publish_design(self, *, spec: dict, title: str, description: str, png: bytes, fixed_price: Decimal, **_: object) -> str:
+    def publish_design(self, *, spec: dict, title: str, description: str, png: bytes, fixed_price: Decimal, n_colors: int = 1, **_: object) -> str:
         """Create a product in the Printify shop: blueprint by words, first print provider (or cfg print_provider_id), upload the PNG (base64), variants of one colour."""
         from ..services import pod_publish as PP
         bps = _call("GET", self.BASE + "/catalog/blueprints.json", self.h, what="Printify catalog")
@@ -262,7 +262,7 @@ class PrintifySupplier:
         prov = next((p for p in provs if str(p.get("id")) == self.provider_id), provs[0])
         vd = _call("GET", self.BASE + f"/catalog/blueprints/{bp['id']}/print_providers/{prov['id']}/variants.json", self.h, what="Printify variants")
         vs = vd.get("variants") if isinstance(vd, dict) else vd
-        pick = PP.pick_variants(vs or [], spec, color_of=lambda v: str((v.get("options") or {}).get("color") or ""))
+        pick = PP.pick_variants(vs or [], spec, color_of=lambda v: str((v.get("options") or {}).get("color") or ""), n_colors=n_colors)
         if not pick:
             raise SupplierError("Printify: is provider ke paas variants nahi mile.")
         ph = pick[0].get("placeholders") or [{}]

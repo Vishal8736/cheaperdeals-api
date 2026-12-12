@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..db import utcnow
@@ -35,7 +36,9 @@ def run(db: Session, rt, cfg) -> dict:
     day = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
     made_today = db.query(Design).filter(Design.created_at >= day).count()
     res = {"designs": 0, "products": 0, "errors": 0, "skipped": ""}
-    # first retry nothing automatically (errors wait for a manual retry); only new designs are created, within the daily cap
+    # v24.51: a few failed items are retried on every run (not the ones that can never work: product not in the catalog, no public link ...)
+    res["retried"] = retry_errors(db, rt, cfg, 3)
+    db.commit()
     todo = min(c["batch"], c["daily"] - made_today)
     types = [t for t in c["types"] if t in PP.PRODUCT_TYPES]
     if not types:
@@ -54,14 +57,16 @@ def run(db: Session, rt, cfg) -> dict:
             _note_once(db, "POD: " + res["skipped"])
             break
         text, src = pick[0]
-        d = D.make_design(db, niche, text, src)
+        # v24.52: one agent step = ONE product. Pick the product that has the fewest listings so far, design a look that suits it, save it,
+        # then put it on every connected supplier store and on our own website.
+        t = pick_type(db, types)
+        d = D.make_design(db, niche, text, src, ptype=t)
         res["designs"] += 1
-        event(db, "pod", f"Design bana: '{text[:70]}' (niche {niche}, source {src}).", "ok")
+        event(db, "pod", f"Design bana: '{text[:70]}' ({PP.PRODUCT_TYPES[t].get('label', t)} ke liye, niche {niche}, source {src}).", "ok")
         for conn in conns:
-            for t in types:
-                it = PP.publish_item(db, rt, cfg, d, conn, t)
-                res["products"] += 1 if it.status in ("created", "listed") else 0
-                res["errors"] += 1 if it.status == "error" else 0
+            it = PP.publish_item(db, rt, cfg, d, conn, t)
+            res["products"] += 1 if it.status in ("created", "listed") else 0
+            res["errors"] += 1 if it.status == "error" else 0
         db.commit()
     if res["designs"]:
         note = f"{res['designs']} naye design bane, {res['products']} product supplier par, {res['errors']} mein dikkat."
@@ -71,10 +76,27 @@ def run(db: Session, rt, cfg) -> dict:
     return res
 
 
-def retry_errors(db: Session, rt, cfg, limit: int = 6) -> int:
-    n = 0
-    for it in db.query(PodItem).filter(PodItem.status == "error").order_by(PodItem.id).limit(limit).all():
+def pick_type(db: Session, types: list[str]) -> str:
+    """The enabled product type that has the fewest designs listed so far (ties: the order on the POD page), so every product gets its turn."""
+    counts = {t: 0 for t in types}
+    for ptype, n in db.query(PodItem.ptype, func.count(PodItem.id)).group_by(PodItem.ptype).all():
+        if ptype in counts:
+            counts[ptype] = n
+    return min(types, key=lambda t: (counts[t], types.index(t)))
+
+
+PERMANENT = ("nahi mila", "stock mein nahi", "public link", "push nahi karta", "variants nahi", "provider nahi")
+
+
+def retry_errors(db: Session, rt, cfg, limit: int = 6, manual: bool = False) -> int:
+    n = tried = 0  # n = how many worked this time
+    for it in db.query(PodItem).filter(PodItem.status == "error").order_by(PodItem.id.desc()).limit(limit * 6).all():
+        if tried >= limit:
+            break
+        if not manual and any(w in (it.error or "") for w in PERMANENT):
+            continue
         d, conn = db.get(Design, it.design_id), db.get(Connection, it.connection_id)
         if d and conn and it.ptype in PP.PRODUCT_TYPES:
+            tried += 1
             n += 1 if PP.publish_item(db, rt, cfg, d, conn, it.ptype).status != "error" else 0
     return n

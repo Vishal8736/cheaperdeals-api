@@ -14,7 +14,7 @@ KEYS = ("affiliate", "pod", "dropship", "ebook")
 DROPSHIP_JOBS = {"process_pending", "intake_sweep", "tracking_sync", "stock_price_sync", "reconcile", "strategy_run", "price_watch",
                  "playbook_run", "catalog_run", "shop_watch"}
 # the one business a job belongs to (jobs not listed here follow `sells`)
-JOB_OWNER = {"affiliate_run": "affiliate", "earnings_run": "affiliate", "pod_run": "pod", "ebook_run": "ebook", "browser_run": "dropship", "catalog_run": "dropship"}
+JOB_OWNER = {"affiliate_run": "affiliate", "earnings_run": "affiliate", "pod_run": "pod", "pod_manager_run": "pod", "ebook_run": "ebook", "browser_run": "dropship", "catalog_run": "dropship"}
 # nav keys hidden when no selling business is on
 DROPSHIP_NAV = {"orders", "approvals", "strategy", "returns", "risk", "playbook", "catalog", "support"}
 
@@ -69,6 +69,7 @@ def nav_hide(db: Session) -> list[str]:
     hide = set() if sells(db) else set(DROPSHIP_NAV)
     if not is_on(db, "pod"):
         hide.add("pod")
+        hide.add("podmanager")
     if not is_on(db, "affiliate"):
         hide |= {"earnings"}
     if not is_on(db, "ebook"):

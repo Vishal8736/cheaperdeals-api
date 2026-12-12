@@ -93,6 +93,26 @@ def products(db: Session, biz: str = "") -> list[dict]:
     return rows
 
 
+def shipping_usd(db: Session, lines, flat: Decimal) -> Decimal:
+    """v24.52: POD items ship by their own type (a mug costs more to post than a sticker): the dearest item in full, every further piece at 40%.
+    Other products keep the flat fee (once). With pod_ship_mode = free the POD items add nothing (the estimate is already in their price)."""
+    from . import pod_publish as PP
+    pod, other = [], False
+    for p, qty in lines:
+        t = PP.ptype_of(p)
+        if t:
+            pod += [PP.ship_estimate(db, t)] * qty
+        else:
+            other = True
+    fee = Decimal("0")
+    if pod and PP.ship_mode(db) != "free":
+        pod.sort(reverse=True)
+        fee = pod[0] + sum(pod[1:], Decimal("0")) * Decimal("0.4")
+    if other or not pod:
+        fee += flat
+    return money(fee)
+
+
 # ---- pricing an order ----------------------------------------------------------------------------
 def quote(db: Session, lines, currency: str = "") -> dict:
     """lines = [{id, qty}] from the browser. Prices are taken from the database (USD) and converted. Raises ValueError (customer-safe text)."""
@@ -125,7 +145,9 @@ def quote(db: Session, lines, currency: str = "") -> dict:
         sub_usd += money(p.selling_price) * qty
         sub += fx.from_usd(db, p.selling_price, cur) * qty
     flat, free_over = money(get(db, "shop_ship_flat") or 0), money(get(db, "shop_free_over") or 0)
-    ship_usd = Decimal("0") if (free_over > 0 and sub_usd >= free_over) else flat
+    ship_usd = shipping_usd(db, out, flat)
+    if free_over > 0 and sub_usd >= free_over:
+        ship_usd = Decimal("0")
     ship = fx.from_usd(db, ship_usd, cur)
     return {"lines": out, "currency": cur, "symbol": symbol(cur), "rate": fx.rate(db, cur), "sub_usd": money(sub_usd), "ship_usd": money(ship_usd),
             "total_usd": money(sub_usd + ship_usd), "subtotal": money(sub), "shipping": money(ship), "total": money(sub + ship)}

@@ -36,10 +36,16 @@
     <div class="grid sm:grid-cols-3 gap-2 mt-1">{% for k, t in types.items() %}<div class="flex items-center gap-2 text-sm"><label class="flex items-center gap-2"><input type="checkbox" name="types" value="{{ k }}" {{ 'checked' if k in cfg.types }}> {{ t.label }}</label>
       <span class="muted">$</span><input class="in num" style="width:5rem" name="price_{{ k }}" value="{{ prices[k] }}" aria-label="{{ t.label }} price (Printify)"></div>{% endfor %}</div>
     <p class="help" style="display:block">Price wale box Printify ke liye hain (Printful par cost x markup lagta hai). Margin guard ab bhi chalta hai: kam margin wala product store par nahi lagta.</p></div>
+  <div class="border-t pt-3" style="border-color:#D8DCD5"><b>Shipping (POD products)</b>
+    <p class="help" style="display:block">Har product ki shipping alag lagti hai (mug sticker se mehnga jaata hai). Neeche har type ka andaaza (USD) likho; checkout par sabse mehnga item poora, baaki 40% lagta hai. Asli rate Printful/Printify country ke hisaab se lete hain, isliye ye andaaza hai: apne asli rate se milake badlo. "Free shipping" chuno to ye rakam product ki keemat mein jod di jaati hai (naye lagne wale products par) aur checkout par POD items ki shipping 0 dikhti hai.</p>
+    <div class="grid sm:grid-cols-5 gap-2 mt-1">{% for k, t in types.items() %}<div class="text-sm"><label class="f" for="sh_{{ k }}">{{ t.label }} ($)</label><input class="in num" id="sh_{{ k }}" name="ship_{{ k }}" value="{{ ship[k] }}" inputmode="decimal"></div>{% endfor %}</div>
+    <label class="flex items-center gap-2 text-sm mt-2"><input type="checkbox" name="pod_ship_mode" value="free" {{ 'checked' if ship_mode == 'free' }}> Free shipping (shipping keemat mein shamil)</label></div>
   <div class="border-t pt-3" style="border-color:#D8DCD5"><b>AI art (optional, paid)</b>
     <p class="help" style="display:block">Koi bhi OpenAI-jaisa image API chalega (aapki apni key). Har picture provider ko paisa deta hai, isliye roz ki limit hai. Band ho ya fail ho to lettering design banta hai. Bechne se pehle picture khud dekh lo.</p>
     <div class="grid sm:grid-cols-[auto_2fr_1fr_1fr_1fr] gap-3 mt-2 items-end">
-      <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="pod_ai_art" value="1" {{ 'checked' if art.on }}> AI art chalu</label>
+      <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="pod_ai_art" value="1" {{ 'checked' if art.on }}> AI art chalu{% if art.on and not art.key %} <span class="help">(abhi key nahi: OpenAI ya image wale provider ki key yahan ya AI Gateway mein daalo, tab tak apne banaye designs chalte hain)</span>{% endif %}</label>
+      <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="pod_motifs" value="1" {{ 'checked' if motifs }}> Kadhai, 3D cartoon, texture + mascot designs ({{ space.forms }} alag shape x {{ space.palettes }} rang = {{ space.designs }} designs)</label>
+      <label class="flex items-center gap-2 text-sm">Har product par kitne rang: <input class="in" type="number" name="pod_colors" min="1" max="3" value="{{ colors }}" style="width:4rem"></label>
       <div><label class="f" for="ab">Image API address</label><input class="in" id="ab" name="art_base_url" value="{{ art.base }}"></div>
       <div><label class="f" for="am">Model</label><input class="in" id="am" name="art_model" value="{{ art.model }}"></div>
       <div><label class="f" for="ad">Roz max pictures</label><input class="in num" id="ad" name="art_daily" value="{{ art.daily }}"></div>

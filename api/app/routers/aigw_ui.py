@@ -22,7 +22,8 @@ def gw_page(request: Request, db: Session = Depends(get_db)):
         hit = aigw._models.get(p["id"])
         p["count"] = len(hit[1]) if hit else None
     c = AI.config(db)
-    return page(request, db, "aigateway.html", providers=ps, url=str(request.base_url).rstrip("/") + "/aiapi/v1",
+    merged = sorted((f"{p['id']}/{m}" for p in ps for m in (aigw._models.get(p["id"], (0, []))[1])))
+    return page(request, db, "aigateway.html", providers=ps, merged=merged[:600], merged_n=len(merged), paid=aigw.allow_paid(db), kinds=aigw.AUTO_NAMES, url=str(request.base_url).rstrip("/") + "/aiapi/v1",
                 connected=c["base_url"] == aigw.LOCAL, can_add=len(aigw.custom_list(db)) < aigw.MAX_CUSTOM)
 
 
@@ -33,6 +34,41 @@ def gw_key(request: Request, db: Session = Depends(get_db), pid: str = Form(""),
         flash(request, "ok", "Key save ho gayi." if key.strip() else "Key hata di.")
     except aigw.GwError as e:
         flash(request, "error", str(e))
+    return back("/aigateway")
+
+
+@router.post("/aigateway/base", dependencies=[Depends(verify_csrf)])
+def gw_base(request: Request, db: Session = Depends(get_db), pid: str = Form(""), base: str = Form("")):
+    try:
+        aigw.set_base(db, pid, base)
+        flash(request, "ok", "Base URL save ho gaya." if base.strip() else "Base URL wapas built-in wala kar diya.")
+    except aigw.GwError as e:
+        flash(request, "error", str(e))
+    return back("/aigateway")
+
+
+@router.post("/aigateway/paid", dependencies=[Depends(verify_csrf)])
+def gw_paid(request: Request, db: Session = Depends(get_db), on: str = Form("")):
+    aigw.set_allow_paid(db, bool(on))
+    flash(request, "ok", "Paid providers bhi auto mein chalenge (unka kharcha tumhare account par)." if on else "Auto sirf free-tier providers se chalega.")
+    return back("/aigateway")
+
+
+@router.post("/aigateway/test-all", dependencies=[Depends(verify_csrf)])
+def gw_test_all(request: Request, db: Session = Depends(get_db)):
+    ok, bad, total = 0, [], 0
+    for p in aigw.providers(db):
+        if not p["has_key"]:
+            continue
+        try:
+            total += len(aigw.models_of(p, force=True))
+            ok += 1
+        except aigw.GwError as e:
+            bad.append(str(e))
+    if not ok and not bad:
+        flash(request, "warn", "Kisi provider ki key nahi daali abhi.")
+    else:
+        flash(request, "ok" if ok else "error", f"{ok} providers se {total} models ek list mein aa gaye." + ((" Problem: " + " | ".join(bad))[:500] if bad else ""))
     return back("/aigateway")
 
 
@@ -60,7 +96,7 @@ def gw_test(request: Request, db: Session = Depends(get_db), pid: str = Form("")
         return back("/aigateway")
     try:
         ms = aigw.models_of(p, force=True)
-        flash(request, "ok", f"{p['name']}: {len(ms)} models mile. Auto yahan ye chunega: {aigw._auto_model(p)}")
+        flash(request, "ok", f"{p['name']}: {len(ms)} models mile. Auto yahan ye chunega: general {aigw._auto_model(p)}, code {aigw._auto_model(p, 'code')}, fast {aigw._auto_model(p, 'fast')}")
     except aigw.GwError as e:
         flash(request, "error", str(e))
     return back("/aigateway")

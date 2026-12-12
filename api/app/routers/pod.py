@@ -3,13 +3,15 @@ from __future__ import annotations
 
 import logging
 
+from decimal import Decimal
+
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from sqlalchemy.orm import Session
 
 from ..models import Design, PodItem
 from ..security import require_login, verify_csrf
-from ..services import art as _art, pod_agent, pod_designer as D, pod_publish as PP
+from ..services import art as _art, pod_agent, pod_art, pod_designer as D, pod_publish as PP
 from ..services import settings_service as S
 from ..services import shopcfg as C
 from .deps import get_db
@@ -28,7 +30,7 @@ def pod_page(request: Request, db: Session = Depends(get_db)):
     trend_cfg = {"on": S.get_bool(db, "pod_trend_on"), "region": S.get(db, "youtube_trend_region", "IN"), "key": bool(C.read_secret(db, "youtube_api_key"))}
     return page(request, db, "pod.html", cfg=D.config(db), types=PP.PRODUCT_TYPES, designs=designs, items=items, conns=pod_agent.connections(db), n=PP.counts(db),
                 niches=sorted(D.NICHES), niches_raw=S.get(db, "pod_niches", ""), art=_art.config(db), trend=trend_cfg,
-                prices={k: S.get(db, f"pod_price_{k}", v["price"]) for k, v in PP.PRODUCT_TYPES.items()})
+                prices={k: S.get(db, f"pod_price_{k}", v["price"]) for k, v in PP.PRODUCT_TYPES.items()}, space=pod_art.space(), ship={k: str(PP.ship_estimate(db, k)) for k in PP.PRODUCT_TYPES}, ship_mode=PP.ship_mode(db), motifs=S.get(db, "pod_motifs", "") not in ("0", "false"), colors=PP.n_colors(db))
 
 
 @router.get("/pod/design/{did}.png")
@@ -49,7 +51,20 @@ async def pod_settings(request: Request, db: Session = Depends(get_db)):
             S.set_value(db, k, str(max(lo, min(hi, int(str(f.get(k, default)) or default)))))
         except ValueError:
             pass
+    S.set_value(db, "pod_ship_mode", "free" if f.get("pod_ship_mode") == "free" else "charge")
+    for k in PP.PRODUCT_TYPES:
+        try:
+            v = Decimal(str(f.get(f"ship_{k}", "") or "").strip())
+            if v >= 0:
+                S.set_value(db, f"pod_ship_{k}", str(v.quantize(Decimal("0.01"))))
+        except Exception:
+            pass
     S.set_value(db, "pod_ai_art", "1" if f.get("pod_ai_art") else "0")
+    S.set_value(db, "pod_motifs", "1" if f.get("pod_motifs") else "0")
+    try:
+        S.set_value(db, "pod_colors", str(max(1, min(3, int(str(f.get("pod_colors", 2)) or 2)))))
+    except ValueError:
+        pass
     for k, lo, hi in (("art_daily", 1, 30),):
         try:
             S.set_value(db, k, str(max(lo, min(hi, int(str(f.get(k, 3)) or 3)))))
@@ -101,13 +116,13 @@ def pod_make(request: Request, background: BackgroundTasks, niche: str = Form("p
     niche = (niche or "positive").strip().lower()[:80]
     try:
         if text.strip():
-            d = D.make_design(db, niche, text, "manual", art=(art == "1"))
+            d = D.make_design(db, niche, text, "manual", art=(True if art == "1" else (False if art == "0" else None)))
         else:
             pick = D.slogans(db, niche, 1)
             if not pick:
                 flash(request, "warn", f"'{niche}' ke naye slogans nahi mile: apna text likho ya AI model jodo.")
                 return back("/pod")
-            d = D.make_design(db, niche, pick[0][0], pick[0][1], art=(art == "1"))
+            d = D.make_design(db, niche, pick[0][0], pick[0][1], art=(True if art == "1" else (False if art == "0" else None)))
     except ValueError as e:
         flash(request, "bad", str(e))
         return back("/pod")
@@ -146,6 +161,6 @@ def pod_publish(did: int, request: Request, background: BackgroundTasks, db: Ses
 
 @router.post("/pod/retry", dependencies=[Depends(verify_csrf)])
 def pod_retry(request: Request, background: BackgroundTasks):
-    _bg(request, background, lambda s, rt, cfg: pod_agent.retry_errors(s, rt, cfg))
+    _bg(request, background, lambda s, rt, cfg: pod_agent.retry_errors(s, rt, cfg, 12, manual=True))
     flash(request, "ok", "Galti wale items dobara try ho rahe hain.")
     return back("/pod")

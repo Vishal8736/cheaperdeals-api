@@ -57,13 +57,26 @@ def products(request: Request, biz: str = "", db: Session = Depends(get_db)):
 
 
 @router.get("/design/{token}.png")
-def design_png(token: str, db: Session = Depends(get_db)):
+def design_png(token: str, p: str = "", db: Session = Depends(get_db)):
     """The print file for a POD design. Printful downloads it from here. The token is random and only ever matches a design made by our own agent."""
     from ..models import Design
     d = db.query(Design).filter(Design.token == token[:32]).first() if token.isalnum() else None
     if d is None:
         raise HTTPException(404)
-    return Response(d.png, media_type="image/png", headers={"Cache-Control": "public, max-age=86400", "X-Robots-Tag": "noindex"})
+    from ..services import pod_art, pod_publish
+    png = pod_art.for_product(d.png, p) if p in pod_publish.PRODUCT_TYPES else d.png  # v24.51: each product gets the art in its own print shape
+    return Response(png, media_type="image/png", headers={"Cache-Control": "public, max-age=86400", "X-Robots-Tag": "noindex"})
+
+
+@router.get("/mockup/{token}/{ptype}.jpg")
+def mockup_jpg(token: str, ptype: str, db: Session = Depends(get_db)):
+    """A drawn picture of the product with the design on it (not a photo)."""
+    from ..models import Design
+    from ..services import pod_art, pod_publish
+    d = db.query(Design).filter(Design.token == token[:32]).first() if token.isalnum() else None
+    if d is None or ptype not in pod_publish.PRODUCT_TYPES:
+        raise HTTPException(404)
+    return Response(pod_art.mockup(d.png, ptype, d.palette), media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400", "X-Robots-Tag": "noindex"})
 
 
 @router.get("/go/{pid:int}")

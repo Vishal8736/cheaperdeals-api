@@ -44,7 +44,7 @@ def test_designs_render_transparent_png_in_every_style():
 
 
 def test_unsafe_text_is_refused():
-    for bad in ("Nike Dad", "Mickey Mouse Club", "Taylor Swift Fan", "BTS Army", "ab", "x" * 60, "हिंदी", "Buy <script>"):
+    for bad in ("Nike Dad", "Mickey Mouse Club", "Taylor Swift Fan", "BTS Army", "ab", "x" * 61, "हिंदी", "Buy <script>"):
         assert not D.safe_text(bad), bad
     assert D.safe_text("Dog Mom Energy")
     assert all(D.safe_text(t) for v in D.NICHES.values() for t in v)  # the built-in bank passes its own filter

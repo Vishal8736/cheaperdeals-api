@@ -2,8 +2,8 @@
 {% block title %}AI Gateway - AIO Autonomous Business Framework{% endblock %}
 {% block content %}
 <div class="max-w-3xl">
-  <h1 class="display text-3xl font-extrabold">AI Gateway (free models)</h1>
-  <p class="help">Ek hi jagah par kai free AI providers. Har provider ki free key daalo: gateway unke sab models list karta hai, "auto" mein khud sahi model chunta hai, aur ek provider ki limit khatam ho to agle par chala jata hai, isliye sabki free limits judti hain. Tumhari keys sirf is project ke andar (encrypted) rehti hain.</p>
+  <h1 class="display text-3xl font-extrabold">AI Gateway (sab providers, ek jagah)</h1>
+  <p class="help">Yahan 23 AI companies ke Base URL pehle se bhare hain (free wale pehle). Har provider ki apni key daalo (key ke bina koi provider nahi chalta): gateway sab ke sab models ek list mein layega, aur "auto" kaam dekhkar khud chunega: code ka sawal to coder model, chhota sawal to tez model, lamba text to bade context wala, tasveer ho to vision model, maths/reasoning ho to reasoning model. Ek provider ki limit khatam ho to agle par chala jata hai. Tumhari keys sirf is project ke andar (encrypted) rehti hain.</p>
   <p class="help">Private kaise: project ki apni AI gateway ko seedha andar se bulati hai (network ya token ke bina). Bahar ka address <code>{{ url }}</code> bina token ke 404 deta hai, to kisi aur ke liye wo hai hi nahi.</p>
 
   <div class="card" style="padding:1rem;margin:1rem 0">
@@ -17,18 +17,32 @@
     </form>
   </div>
 
-  <h2 class="font-bold" style="margin:1rem 0 .4rem">Providers (free key daalo)</h2>
+  <div class="card" style="padding:1rem;margin:1rem 0">
+    <form method="post" action="/aigateway/paid" style="display:flex;gap:.8rem;align-items:center;flex-wrap:wrap">{{ csrf() }}
+      <label><input type="checkbox" name="on" value="1" {{ 'checked' if paid else '' }}> Paid (pay-per-use) providers bhi auto mein chalao</label>
+      <button class="btn btn-ghost btn-sm">Save</button>
+      <span class="help">Band rakhoge to auto sirf free-tier providers use karega, to paise kharch nahi honge. Kisi paid model ka naam khud likhoge (jaise <code>openai/gpt-4o-mini</code>) to wo hamesha chalega.</span></form>
+    <form method="post" action="/aigateway/test-all" style="margin-top:.7rem">{{ csrf() }}<button class="btn btn-accent btn-sm">Sab providers ke models ek saath laao</button></form>
+    <p class="help" style="margin-top:.6rem">Auto ke naam: {% for k in kinds %}<code>{{ k }}</code> {% endfor %}&mdash; <code>auto</code> khud pehchanta hai, baaki zabardasti us kaam ke liye.</p>
+  </div>
+
+  <h2 class="font-bold" style="margin:1rem 0 .4rem">Providers (apni key daalo)</h2>
   {% for p in providers %}
   <div class="card" style="padding:.8rem 1rem;margin:.5rem 0">
     <div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap"><b>{{ p.name }}</b>
-      <span class="chip">{{ "key hai" if p.has_key else "key nahi" }}</span>{% if p.count is not none %}<span class="chip">{{ p.count }} models</span>{% endif %}
+      <span class="chip">{{ "key hai" if p.has_key else "key nahi" }}</span><span class="chip">{{ {'free':'free tier','paid':'paid','custom':'apna'}.get(p.tier, p.tier) }}</span>{% if p.count is not none %}<span class="chip">{{ p.count }} models</span>{% endif %}
       {% if p.signup %}<a class="underline help" href="{{ p.signup }}" target="_blank" rel="noopener">free key yahan se lo</a>{% endif %}</div>
     <form method="post" action="/aigateway/key" style="display:flex;gap:.5rem;margin-top:.5rem;flex-wrap:wrap">{{ csrf() }}<input type="hidden" name="pid" value="{{ p.id }}">
       <input class="in" name="key" type="password" autocomplete="off" placeholder="{{ 'naya key (khali = hata do)' if p.has_key else 'API key' }}" style="flex:1;min-width:14rem">
       <button class="btn btn-accent btn-sm">Save</button>
       {% if p.has_key %}<button class="btn btn-ghost btn-sm" formaction="/aigateway/test">Test + models</button>{% endif %}
       {% if p.custom %}<button class="btn btn-ghost btn-sm" formaction="/aigateway/custom/remove">Hatao</button>{% endif %}</form>
+    <form method="post" action="/aigateway/base" style="display:flex;gap:.5rem;margin-top:.4rem;flex-wrap:wrap">{{ csrf() }}<input type="hidden" name="pid" value="{{ p.id }}">
+      <input class="in" name="base" value="{{ p.base }}" placeholder="Base URL" style="flex:1;min-width:14rem;font-size:.8rem"><button class="btn btn-ghost btn-sm" title="URL badal gaya ho to yahan theek karo; khali chhodke Save = built-in wala">Base URL save</button></form>
   </div>{% endfor %}
+
+  {% if merged_n %}<details class="card" style="padding:.8rem 1rem;margin:1rem 0"><summary><b>Sab models ek list mein ({{ merged_n }})</b></summary>
+    <div class="help" style="columns:2;margin-top:.5rem;font-size:.75rem">{% for m in merged %}<div>{{ m }}</div>{% endfor %}{% if merged_n > merged|length %}<div>... aur {{ merged_n - merged|length }}</div>{% endif %}</div></details>{% endif %}
 
   {% if can_add %}<h2 class="font-bold" style="margin:1.2rem 0 .4rem">Apna provider jodo (koi bhi OpenAI-jaisa)</h2>
   <form method="post" action="/aigateway/custom" class="card" style="padding:1rem;display:grid;gap:.5rem">{{ csrf() }}

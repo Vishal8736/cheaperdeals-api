@@ -8,6 +8,7 @@ import io
 import json
 import logging
 import re
+import random
 import secrets
 from typing import Optional
 
@@ -34,8 +35,33 @@ NICHES = {
     "travel": ["Wander Often", "Take Me Anywhere", "Lost And Happy", "Pack Light Dream Big", "Passport Ready", "Adventure Mode"],
     "books": ["One More Chapter", "Book Nerd Forever", "Read Dream Repeat", "Lost In A Story", "Bookworm Club", "Reading Is My Cardio"],
     "gaming": ["Pause Mode Activated", "Level Up Daily", "Just One More Game", "Respawn And Retry", "Player Ready", "Born To Play"],
+    "kadhai": ["Stitch Please", "Thread Is My Therapy", "Hand Embroidered Happiness", "Made With Love And Thread", "Needle And Thread Club", "Slow Stitching Slow Living",
+               "Kadhai Se Pyaar", "Every Stitch Tells A Story", "Hooked On Stitching", "Handmade Never Rushed", "Sew Much Love", "Stitch By Stitch"],
+    "memes": ["Not Today Brain", "Error 404 Motivation Not Found", "Loading Personality 87%", "Low Battery Social Mode", "Me Trying My Best", "Brain Has Too Many Tabs Open",
+              "Everything Is Fine", "Ctrl Alt Delete My Week", "Buffering Please Wait", "Do Not Disturb I Am Overthinking", "Running On Snacks", "Out Of Office In My Head"],
     "positive": ["Good Vibes Only", "Be Kind Always", "Stay Curious", "Small Steps Big Dreams", "Choose Joy", "Begin Again"],
 }
+# v24.51: endless captions from templates x niche words (the fixed banks above ran out after a few designs)
+TEMPLATES = ["{w} Mode On", "Powered By {w}", "Life Is Better With {w}", "More {w} Please", "{w} Club", "Team {w}", "Obsessed With {w}", "Fueled By {w}",
+             "{w} Is My Love Language", "Just Here For The {w}", "Never Enough {w}", "Say Yes To {w}", "{w} Makes Me Happy", "Daily Dose Of {w}", "Keep Calm And {w} On"]
+WORDS = {"coffee": ["Coffee", "Espresso", "Latte", "Cold Brew"], "dogs": ["Dogs", "Puppies", "Paws", "Fur Babies"], "cats": ["Cats", "Kittens", "Purrs", "Whiskers"],
+         "fitness": ["Gym", "Cardio", "Lifting", "Protein"], "gardening": ["Plants", "Flowers", "Gardening", "Herbs"], "teachers": ["Teaching", "Books", "Class", "Learning"],
+         "travel": ["Travel", "Road Trips", "Adventure", "Sunsets"], "books": ["Books", "Reading", "Stories", "Libraries"], "gaming": ["Gaming", "Levels", "Controllers", "Pixels"],
+         "positive": ["Kindness", "Joy", "Sunshine", "Hope"], "kadhai": ["Stitching", "Embroidery", "Thread", "Needles", "Handmade", "Cross Stitch"],
+         "memes": ["Overthinking", "Naps", "Snacks", "Monday", "Wifi", "Deadlines"]}
+
+
+ADJ = ["Happy", "Lazy", "Wild", "Sleepy", "Tiny", "Mighty", "Cozy", "Proud", "Silly", "Brave", "Calm", "Sassy", "Little", "Lucky", "Dreamy"]
+TEMPLATES2 = ["{a} {w} Energy", "{a} {w} Club", "{a} {w} Forever", "Certified {a} {w} Lover"]
+
+
+def combo_slogans(niche: str) -> list[str]:
+    words = WORDS.get(niche.lower()) or [niche.title()]
+    out = [t.format(w=w) for w in words for t in TEMPLATES] + [t.format(a=a, w=w) for w in words for a in ADJ for t in TEMPLATES2]
+    random.Random(sum(map(ord, niche))).shuffle(out)
+    return out
+
+
 # things that must never go on a product (trademarks, characters, famous people): the whole phrase is dropped if any matches
 BLOCKED = re.compile(r"\b(nike|adidas|puma|disney|marvel|dc comics|batman|superman|spiderman|pokemon|nintendo|mario|zelda|minecraft|fortnite|roblox|barbie|hello kitty|"
                      r"harry potter|hogwarts|star wars|jedi|yoda|mickey|minnie|frozen|elsa|peppa|paw patrol|coca.?cola|pepsi|starbucks|gucci|louis vuitton|chanel|supreme|"
@@ -47,11 +73,11 @@ FONTS = ["C:/Windows/Fonts/impact.ttf", "C:/Windows/Fonts/arialbd.ttf", "/usr/sh
 
 def safe_text(t: str) -> bool:
     t = (t or "").strip()
-    return 3 <= len(t) <= 48 and not BLOCKED.search(t) and bool(re.fullmatch(r"[A-Za-z0-9 '!?,.&\-]+", t))
+    return 3 <= len(t) <= 60 and not BLOCKED.search(t) and bool(re.fullmatch(r"[A-Za-z0-9 '!?,.&:%\-]+", t))
 
 
 def clean_text(t: str) -> str:
-    return re.sub(r"\s+", " ", str(t).strip().strip('"\'`.').replace("\u2019", "'"))[:48]
+    return re.sub(r"\s+", " ", str(t).strip().strip('"\'`.').replace("\u2019", "'"))[:60]
 
 
 def _font(size: int) -> ImageFont.FreeTypeFont:
@@ -144,7 +170,7 @@ def slogans(db: Session, niche: str, n: int = 3) -> list[tuple[str, str]]:
     """[(text, source)] that are safe and not already designed."""
     have = {r[0].lower() for r in db.query(Design.text).all()}
     out: list[tuple[str, str]] = []
-    for src, items in (("ai", ai_slogans(db, niche, n + 3)), ("builtin", NICHES.get(niche.lower(), [t for v in NICHES.values() for t in v]))):
+    for src, items in (("ai", ai_slogans(db, niche, n + 3)), ("builtin", NICHES.get(niche.lower(), [t for v in NICHES.values() for t in v])), ("combo", combo_slogans(niche))):
         for t in items:
             t = clean_text(t)
             if safe_text(t) and t.lower() not in have and t.lower() not in {x[0].lower() for x in out}:
@@ -155,7 +181,7 @@ def slogans(db: Session, niche: str, n: int = 3) -> list[tuple[str, str]]:
 
 
 def make_design(db: Session, niche: str, text: str, source: str = "builtin", style: Optional[str] = None, palette: Optional[str] = None,
-                art: Optional[bool] = None) -> Design:
+                art: Optional[bool] = None, ptype: Optional[str] = None) -> Design:
     """art=None: AI picture when it is switched on and under the daily cap, otherwise lettering. art=False: lettering only. art=True: same as None (never forces a paid call when off)."""
     text = clean_text(text)
     if not safe_text(text):
@@ -169,12 +195,41 @@ def make_design(db: Session, niche: str, text: str, source: str = "builtin", sty
         png = _art.try_art(db, niche, text)
         if png is not None:
             source, style, pal = "ai-art", "art", ""
+    if png is None and art is not False:
+        m = _motif(db, niche, n, ptype)
+        if m:
+            png, style, pal, source = _render_motif(m, text), m[3], m[2], "motif"
     if png is None:
         png = render(text, style, pal)
     d = Design(token=secrets.token_hex(12), niche=niche[:80], text=text, style=style, palette=pal, width=W, height=H, png=png, source=source)
     db.add(d)
     db.flush()
     return d
+
+
+MOTIF_NICHES = {"kadhai": ("cs", "phulkari", "kantha", "mandala", "paisley", "wreath", "sampler", "sprig"), "memes": ("mascot", "reaction")}
+
+
+def _motif(db: Session, niche: str, n: int, ptype: Optional[str] = None):
+    """-> (form, hoop, palette, stored_style) when this design should be a motif (embroidery / original mascot) design, else None.
+    kadhai and memes niches always are; other niches get one motif design in three (setting pod_motifs=false stops it)."""
+    from . import pod_art as PA
+    fam = MOTIF_NICHES.get(niche.lower())
+    if S.get(db, "pod_motifs", "") in ("0", "false"):
+        return None
+    if fam is None and (n % 4 == 3 if ptype else n % 3 != 2):  # one in three is a motif (v24.51); a design made for one chosen product (v24.52) is a motif 3 times in 4
+        return None
+    used = {(r[0], r[1]) for r in db.query(Design.style, Design.palette).filter(Design.source == "motif").all()}
+    got = PA.pick(used, n, fam, ptype)
+    if not got:
+        return None
+    form, hoop, pal = got
+    return form, hoop, pal, PA.key_of(form, hoop, pal)[0]
+
+
+def _render_motif(m, text: str) -> bytes:
+    from . import pod_art as PA
+    return PA.render(m[0], m[1], m[2], text)
 
 
 def config(db: Session) -> dict:

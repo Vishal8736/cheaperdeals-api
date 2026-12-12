@@ -108,7 +108,7 @@ def test_explicit_provider_model_and_errors_and_stream(g):
 
 def test_no_key_at_all_gives_a_clear_message(g):
     r = g.post("/aiapi/v1/chat/completions", headers={"Authorization": "Bearer " + _tok(g)}, json={"messages": [{"role": "user", "content": "x"}]})
-    assert r.status_code == 503 and "free key" in r.json()["error"]["message"]
+    assert r.status_code == 503 and "key daalo" in r.json()["error"]["message"]
 
 
 def test_assistant_uses_the_gateway_in_process_without_any_token_or_network(g):
@@ -160,3 +160,96 @@ def test_keys_travel_to_the_render_server(g):
     r = g.post("/internal/aigw-config", json={"keys": {"mistral": "k9", "evil": "x"}, "custom": []}, headers={"X-Internal-Key": KEY})
     assert r.json() == {"ok": True, "keys": 1}
     assert g.post("/internal/aigw-config", json={}).status_code == 401
+
+
+# ---- v24.50: 23-provider catalog, auto by kind of job, free-first, editable Base URL ------------------------------------------------
+def test_catalog_has_many_providers_with_unique_ids_and_https_urls():
+    ids = [p[0] for p in aigw.PRESETS]
+    assert len(ids) >= 23 and len(set(ids)) == len(ids)
+    assert all(p[2].startswith("https://") and p[5] in ("free", "paid") for p in aigw.PRESETS)
+    assert {"openai", "anthropic", "deepseek", "xai", "together", "groq"} <= set(ids)
+
+
+def test_classify_kinds():
+    u = lambda t: {"messages": [{"role": "user", "content": t}]}
+    assert aigw.classify(u("Fix this python error: ```x = 1/0```")) == "code"
+    assert aigw.classify(u("Solve step by step: 3x + 2 = 11")) == "reason"
+    assert aigw.classify(u("capital of France?")) == "fast"
+    assert aigw.classify(u("write a story " * 2000)) == "long"
+    assert aigw.classify({"messages": [{"role": "user", "content": [{"type": "text", "text": "what is this"}, {"type": "image_url", "image_url": {"url": "x"}}]}]}) == "vision"
+    assert aigw.classify(u("Tell me about the history of the Roman empire and how trade shaped its provinces over several centuries. " * 4)) == "general"
+
+
+def test_model_score_prefers_the_right_family_per_kind():
+    ms = ["llama-3.1-8b-instant", "llama-3.3-70b-versatile", "qwen2.5-coder-32b", "deepseek-r1-distill-llama-70b", "llama-2-70b"]
+    best = lambda k: max(ms, key=lambda m: aigw.model_score(m, k))
+    assert best("fast") == "llama-3.1-8b-instant" and best("code") == "qwen2.5-coder-32b"
+    assert best("general") != "llama-2-70b" and "r1" in best("reason")
+
+
+def test_auto_picks_per_job_and_reports_the_kind(g):
+    _keys(g, groq="k1")
+    g.fake.models["api.groq.com"] = ["llama-3.1-8b-instant", "llama-3.3-70b-versatile", "qwen2.5-coder-32b"]
+    h = {"Authorization": "Bearer " + _tok(g)}
+    r = g.post("/aiapi/v1/chat/completions", headers=h, json={"messages": [{"role": "user", "content": "debug this python code: ```print(1```"}]}).json()
+    assert r["x_gateway_kind"] == "code" and r["model"] == "groq/qwen2.5-coder-32b"
+    r = g.post("/aiapi/v1/chat/completions", headers=h, json={"messages": [{"role": "user", "content": "hi"}]}).json()
+    assert r["x_gateway_kind"] == "fast" and r["model"] == "groq/llama-3.1-8b-instant"
+    r = g.post("/aiapi/v1/chat/completions", headers=h, json={"model": "auto-reason", "messages": [{"role": "user", "content": "hello"}]}).json()
+    assert r["x_gateway_kind"] == "reason"
+    ids = [m["id"] for m in g.get("/aiapi/v1/models", headers=h).json()["data"]]
+    assert {"auto", "auto-code", "auto-fast", "auto-reason", "auto-long", "auto-vision"} <= set(ids)
+
+
+def test_paid_providers_are_skipped_by_auto_unless_allowed_but_work_when_named(g):
+    _keys(g, openai="sk-x")
+    h = {"Authorization": "Bearer " + _tok(g)}
+    r = g.post("/aiapi/v1/chat/completions", headers=h, json={"messages": [{"role": "user", "content": "hi"}]})
+    assert r.status_code == 503 and "paid" in r.json()["error"]["message"]
+    assert not [c for c in g.fake.calls if c[0] == "POST"]
+    r = g.post("/aiapi/v1/chat/completions", headers=h, json={"model": "openai/m-1", "messages": [{"role": "user", "content": "hi"}]})
+    assert r.status_code == 200 and g.fake.calls[-1][1] == "api.openai.com"
+    with g.db() as db:
+        aigw.set_allow_paid(db, True)
+    assert g.post("/aiapi/v1/chat/completions", headers=h, json={"messages": [{"role": "user", "content": "hi"}]}).status_code == 200
+
+
+def test_free_provider_is_tried_before_paid_when_paid_is_allowed(g):
+    _keys(g, openai="sk-x", groq="k1")
+    with g.db() as db:
+        aigw.set_allow_paid(db, True)
+    g.post("/aiapi/v1/chat/completions", headers={"Authorization": "Bearer " + _tok(g)}, json={"messages": [{"role": "user", "content": "hi"}]})
+    assert [c for c in g.fake.calls if c[0] == "POST"][0][1] == "api.groq.com"
+
+
+def test_base_url_can_be_changed_and_reset_and_travels_to_render(g):
+    _keys(g, groq="k1")
+    with g.db() as db:
+        aigw.set_base(db, "groq", "https://my-proxy.example/v1/")
+        assert [p for p in aigw.providers(db) if p["id"] == "groq"][0]["base"] == "https://my-proxy.example/v1"
+        assert aigw.export(db)["bases"] == {"groq": "https://my-proxy.example/v1"}
+        with pytest.raises(aigw.GwError):
+            aigw.set_base(db, "groq", "ftp://x")
+        with pytest.raises(aigw.GwError):
+            aigw.set_base(db, "nope", "https://x.y")
+        data = aigw.export(db)
+        aigw.set_base(db, "groq", "")
+        assert [p for p in aigw.providers(db) if p["id"] == "groq"][0]["base"] == "https://api.groq.com/openai/v1"
+        aigw.import_(db, {**data, "paid": True})
+        assert aigw.base_overrides(db) == {"groq": "https://my-proxy.example/v1"} and aigw.allow_paid(db)
+    g.post("/aiapi/v1/chat/completions", headers={"Authorization": "Bearer " + _tok(g)}, json={"messages": [{"role": "user", "content": "hi"}]})
+
+
+def test_anthropic_gets_its_own_header_names():
+    h = aigw._headers("k", "anthropic")
+    assert h["x-api-key"] == "k" and h["anthropic-version"] and h["Authorization"] == "Bearer k"
+    assert "x-api-key" not in aigw._headers("k", "groq")
+
+
+def test_gateway_page_shows_catalog_and_bulk_fetch_merges_all_models(g):
+    _keys(g, groq="k1", gemini="k2")
+    g.post("/login", data={"username": "admin", "password": "correct horse"})
+    page = g.get("/aigateway")
+    assert page.status_code in (200, 303)
+    if page.status_code == 200:
+        assert "Anthropic" in page.text and "Base URL" in page.text

@@ -20,17 +20,18 @@ from .agents import event
 
 log = logging.getLogger("cheapedeal.pod")
 
+# `canvas` = print file shape in pixels (about the supplier print area; the supplier fits the file to its real area) and `fill` = how much of it the art covers
 # words must ALL be in the catalog title (lower case); `avoid` words must not be; `colors` = preferred garment colours; `price` = default retail USD
 PRODUCT_TYPES = {
-    "tshirt": {"label": "T-shirt", "words": ["t-shirt"], "avoid": ["kids", "toddler", "baby", "youth", "tank", "long sleeve", "women", "crop", "embroider", "all-over", "all over"], "prefer": ["unisex", "bella"], "colors": ["black", "white"], "price": "24.99"},
-    "hoodie": {"label": "Hoodie", "words": ["hoodie"], "avoid": ["kids", "youth", "zip", "all-over", "all over", "embroider"], "prefer": ["unisex", "heavy blend"], "colors": ["black", "navy"], "price": "44.99"},
-    "mug": {"label": "Mug", "words": ["mug"], "avoid": ["travel", "camp", "enamel", "color", "colour", "two-tone", "all-over"], "prefer": ["white", "11"], "colors": [], "price": "16.99"},
-    "phone_case": {"label": "Phone case (plastic)", "words": ["case", "iphone"], "avoid": ["wallet", "mag", "tough", "folio"], "prefer": ["clear", "snap"], "colors": [], "price": "22.99"},
-    "poster": {"label": "Poster", "words": ["poster"], "avoid": ["framed", "canvas", "metal"], "prefer": ["matte", "premium"], "colors": [], "price": "19.99"},
-    "tote": {"label": "Tote bag", "words": ["tote"], "avoid": ["all-over", "all over", "embroider"], "prefer": ["basic", "organic"], "colors": ["black", "natural", "white"], "price": "21.99"},
-    "bottle": {"label": "Water bottle (plastic/steel)", "words": ["bottle"], "avoid": ["all-over", "dog", "pet"], "prefer": ["water"], "colors": [], "price": "24.99"},
-    "mousepad": {"label": "Mouse pad", "words": ["mouse pad"], "avoid": ["gaming", "xl"], "prefer": ["rectangular"], "colors": [], "price": "17.99"},
-    "sticker": {"label": "Sticker", "words": ["sticker"], "avoid": ["roll", "sheet", "magnet"], "prefer": ["kiss", "die"], "colors": [], "price": "4.99"},
+    "tshirt": {"label": "T-shirt", "words": ["t-shirt"], "avoid": ["kids", "toddler", "baby", "youth", "tank", "long sleeve", "women", "crop", "embroider", "all-over", "all over"], "prefer": ["unisex", "bella"], "colors": ["black", "white"], "price": "24.99", "canvas": (3000, 3600), "fill": 0.86},
+    "hoodie": {"label": "Hoodie", "words": ["hoodie"], "avoid": ["kids", "youth", "zip", "all-over", "all over", "embroider"], "prefer": ["unisex", "heavy blend"], "colors": ["black", "navy"], "price": "44.99", "canvas": (3000, 3600), "fill": 0.82},
+    "mug": {"label": "Mug", "words": ["mug"], "avoid": ["travel", "camp", "enamel", "color", "colour", "two-tone", "all-over"], "prefer": ["white", "11"], "colors": [], "price": "16.99", "canvas": (2700, 1100), "fill": 0.88},
+    "phone_case": {"label": "Phone case (plastic)", "words": ["case", "iphone"], "avoid": ["wallet", "mag", "tough", "folio"], "prefer": ["clear", "snap"], "colors": [], "price": "22.99", "canvas": (1400, 2800), "fill": 0.78},
+    "poster": {"label": "Poster", "words": ["poster"], "avoid": ["framed", "canvas", "metal"], "prefer": ["matte", "premium"], "colors": [], "price": "19.99", "canvas": (3000, 4000), "fill": 0.9},
+    "tote": {"label": "Tote bag", "words": ["tote"], "avoid": ["all-over", "all over", "embroider"], "prefer": ["basic", "organic"], "colors": ["black", "natural", "white"], "price": "21.99", "canvas": (3000, 3300), "fill": 0.8},
+    "bottle": {"label": "Water bottle (plastic/steel)", "words": ["bottle"], "avoid": ["all-over", "dog", "pet"], "prefer": ["water"], "colors": [], "price": "24.99", "canvas": (2000, 2400), "fill": 0.8},
+    "mousepad": {"label": "Mouse pad", "words": ["mouse pad"], "avoid": ["gaming", "xl"], "prefer": ["rectangular"], "colors": [], "price": "17.99", "canvas": (2700, 2250), "fill": 0.9},
+    "sticker": {"label": "Sticker", "words": ["sticker"], "avoid": ["roll", "sheet", "magnet"], "prefer": ["kiss", "die"], "colors": [], "price": "4.99", "canvas": (1800, 1800), "fill": 0.92},
 }
 
 
@@ -43,15 +44,19 @@ def pick_title(items: list[dict], spec: dict, key=lambda x: x) -> Optional[dict]
     return ok[0] if ok else None
 
 
-def pick_variants(variants: list[dict], spec: dict, limit: int = 8, color_of=lambda v: str(v.get("color") or "")) -> list[dict]:
-    """One colour (a preferred one if the product has colours) with all its sizes; products without colours: the first couple of variants."""
+def pick_variants(variants: list[dict], spec: dict, limit: int = 8, color_of=lambda v: str(v.get("color") or ""), n_colors: int = 1) -> list[dict]:
+    """`n_colors` colours (preferred ones first, if the product has colours), each with its sizes (up to `limit` per colour); products without colours: the first couple of variants."""
     if not variants:
         return []
     colours = [color_of(v).strip().lower() for v in variants]
     if not any(colours):
         return variants[:2]
-    chosen = next((c for want in spec["colors"] for c in colours if c == want), next(c for c in colours if c))
-    return [v for v, c in zip(variants, colours) if c == chosen][:limit]
+    order = [c for want in spec["colors"] for c in dict.fromkeys(colours) if c == want] + [c for c in dict.fromkeys(colours) if c]
+    chosen = list(dict.fromkeys(order))[:max(1, n_colors)]
+    out: list[dict] = []
+    for ch in chosen:
+        out += [v for v, c in zip(variants, colours) if c == ch][:limit]
+    return out
 
 
 def retail_price(cost: Decimal, markup: Decimal) -> Decimal:
@@ -62,11 +67,24 @@ def title_of(design: Design, spec: dict) -> str:
     return f"{design.text.title()} - {spec['label'].split(' (')[0]}"
 
 
-def design_url(cfg, design: Design) -> str:
+def design_url(cfg, design: Design, ptype: str = "") -> str:
     base = (cfg.public_url or "").rstrip("/")
     if not base.startswith("https://"):
         raise SupplierError("Printful design ko public link se leta hai: Render par chalao (Start). Local mein Printify use karo (wo file seedha upload leta hai).")
-    return f"{base}/shop/design/{design.token}.png"
+    return f"{base}/shop/design/{design.token}.png" + (f"?p={ptype}" if ptype in PRODUCT_TYPES else "")
+
+
+def mockup_url(cfg, design: Design, ptype: str) -> str:
+    """Public address of the drawn product picture (empty when this server has no https address)."""
+    base = (cfg.public_url or "").rstrip("/")
+    return f"{base}/shop/mockup/{design.token}/{ptype}.jpg" if base.startswith("https://") else ""
+
+
+def n_colors(db: Session) -> int:
+    try:
+        return max(1, min(3, int(S.get(db, "pod_colors", "") or 2)))
+    except ValueError:
+        return 2
 
 
 def publish_item(db: Session, rt, cfg, design: Design, conn: Connection, ptype: str) -> PodItem:
@@ -82,11 +100,12 @@ def publish_item(db: Session, rt, cfg, design: Design, conn: Connection, ptype: 
         adapter = rt.supplier_for(conn.id)
         if not hasattr(adapter, "publish_design"):
             raise SupplierError("Ye supplier design push nahi karta.")
-        kw = dict(spec=spec, title=item.title, description=f"{design.text}. Printed on demand, made just for you.", markup=_markup(db))
+        kw = dict(spec=spec, title=item.title, description=f"{design.text}. Printed on demand, made just for you.", markup=_markup(db), n_colors=n_colors(db))
         if conn.type == "pod_printful":
-            kw["design_url"] = design_url(cfg, design)
+            kw["design_url"] = design_url(cfg, design, ptype)
         else:
-            kw["png"] = design.png
+            from . import pod_art
+            kw["png"] = pod_art.for_product(design.png, ptype)
             kw["fixed_price"] = Decimal(S.get(db, f"pod_price_{ptype}", spec["price"]) or spec["price"])
         item.provider_ref = str(adapter.publish_design(**kw))[:80]
         item.status, item.error = "created", ""
@@ -99,8 +118,36 @@ def publish_item(db: Session, rt, cfg, design: Design, conn: Connection, ptype: 
         event(db, "pod", f"'{item.title}' error: {str(e)[:160]}", "error")
     db.flush()
     if item.status == "created":
-        _bring_to_store(db, rt, conn, item)
+        _bring_to_store(db, rt, conn, item, design, cfg)
     return item
+
+
+# v24.52: what posting one item usually costs (USD). Printful/Printify charge shipping per order and the real number depends on the country, so these are
+# estimates you can change on the POD page; the shop adds them at checkout (or builds them into the price when pod_ship_mode = free).
+SHIP_DEFAULT = {"tshirt": "4.99", "hoodie": "8.99", "mug": "6.99", "phone_case": "4.99", "poster": "5.99", "tote": "5.49", "bottle": "7.49", "mousepad": "5.49", "sticker": "2.99"}
+
+
+def ship_estimate(db: Session, ptype: str) -> Decimal:
+    raw = S.get(db, f"pod_ship_{ptype}", "") or SHIP_DEFAULT.get(ptype, "4.99")
+    try:
+        return max(Decimal("0"), Decimal(raw)).quantize(Decimal("0.01"))
+    except Exception:
+        return Decimal(SHIP_DEFAULT.get(ptype, "4.99"))
+
+
+def ship_mode(db: Session) -> str:
+    return "free" if S.get(db, "pod_ship_mode", "charge") == "free" else "charge"
+
+
+def ptype_of(p) -> str:
+    """Product -> its POD type. The store category of a POD product is the type's label (T-shirt, Mug ...), which is what the shop shows as its filter."""
+    if getattr(p, "kind", "") != "pod":
+        return ""
+    cat = (p.category or "").strip().lower()
+    for k, t in PRODUCT_TYPES.items():
+        if cat == t["label"].lower():
+            return k
+    return ""
 
 
 def _markup(db: Session) -> Decimal:
@@ -111,7 +158,7 @@ def _markup(db: Session) -> Decimal:
         return Decimal("2.2")
 
 
-def _bring_to_store(db: Session, rt, conn: Connection, item: PodItem) -> None:
+def _bring_to_store(db: Session, rt, conn: Connection, item: PodItem, design: Optional[Design] = None, cfg=None) -> None:
     """Import what the supplier just created and list it (margin guard + real cost check included)."""
     from . import autocatalog, catalog
     try:
@@ -126,7 +173,13 @@ def _bring_to_store(db: Session, rt, conn: Connection, item: PodItem) -> None:
             return
         listed = 0
         why = ""
+        pic = mockup_url(cfg, design, item.ptype) if (cfg is not None and design is not None) else ""
         for p in made:
+            p.category = PRODUCT_TYPES[item.ptype]["label"] if item.ptype in PRODUCT_TYPES else p.category
+            if ship_mode(db) == "free" and item.ptype in PRODUCT_TYPES:
+                p.selling_price = (Decimal(str(p.selling_price)) + ship_estimate(db, item.ptype)).quantize(Decimal("0.01"))  # shipping is inside the price
+            if pic:
+                p.image_url = pic[:600]  # our own drawn picture of the product (the supplier's thumbnail is just the flat design)
             ok, reason = autocatalog._activate(db, rt, adapter, p)
             listed += 1 if ok else 0
             why = why or reason

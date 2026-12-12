@@ -30,10 +30,25 @@ class ArtError(Exception):
     pass
 
 
+def _key(db: Session) -> str:
+    """Own art key, else (v24.51) the key you already gave the AI Gateway for the provider whose address is the art address (OpenAI by default)."""
+    k = T._secret(db, "art_api_key")
+    if k:
+        return k
+    from urllib.parse import urlparse
+    from . import aigw
+    host = urlparse(S.get(db, "art_base_url", "https://api.openai.com")).hostname or ""
+    for p in aigw.providers(db):
+        if p["has_key"] and (urlparse(p["base"]).hostname or "") == host:
+            return p["key"]
+    return ""
+
+
 def config(db: Session) -> dict:
-    return {"on": S.get_bool(db, "pod_ai_art"), "base": S.get(db, "art_base_url", "https://api.openai.com").strip().rstrip("/") or "https://api.openai.com",
+    # v24.51: ON unless you switch it off (it still needs a key, and is capped per day)
+    return {"on": S.get(db, "pod_ai_art", "") not in ("0", "false"), "base": S.get(db, "art_base_url", "https://api.openai.com").strip().rstrip("/") or "https://api.openai.com",
             "model": S.get(db, "art_model", "gpt-image-1").strip() or "gpt-image-1", "size": S.get(db, "art_size", "1024x1024").strip() or "1024x1024",
-            "daily": max(1, min(30, int(S.get(db, "art_daily", "3") or 3))), "key": bool(T._secret(db, "art_api_key"))}
+            "daily": max(1, min(30, int(S.get(db, "art_daily", "3") or 3))), "key": bool(_key(db))}
 
 
 def ready(db: Session) -> bool:
@@ -49,6 +64,13 @@ def made_today(db: Session) -> int:
 def prompt_for(niche: str, text: str) -> str:
     if not (D.safe_text(niche) and D.safe_text(text)):
         raise ArtError("Niche/text mein brand, character ya celebrity naam hai: art nahi banega.")
+    n = niche.lower()
+    if n in ("kadhai", "embroidery"):
+        return ("Original hand embroidery style illustration for a print-on-demand product: visible stitches and thread texture, traditional Indian folk-embroidery inspired floral or "
+                f"geometric motif, bold clean shapes, centred, plain pure white background, no text, no letters, no logos, no real people. Idea: {text}.")
+    if n == "memes":
+        return ("Original cute cartoon mascot of my own invention (a simple object with a face and a mood), thick outline, flat colours, centred, plain pure white background, no text, "
+                f"no existing characters, no real people, no logos. Mood/idea: {text}.")
     return f"{STYLE} Theme: {niche}. Idea: {text}."
 
 
@@ -86,7 +108,7 @@ def cutout(raw: bytes) -> bytes:
 def generate(db: Session, niche: str, text: str) -> bytes:
     """-> print-ready PNG bytes, or raises ArtError."""
     c = config(db)
-    key = T._secret(db, "art_api_key")
+    key = _key(db)
     if not key:
         raise ArtError("Art API key set nahi hai.")
     body = {"model": c["model"], "prompt": prompt_for(niche, text), "size": c["size"], "n": 1}

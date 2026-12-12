@@ -35,7 +35,7 @@ def list_models(request: Request):
         ms, errs = aigw.all_models(db)
     finally:
         db.close()
-    return {"object": "list", "data": [{"id": "auto", "object": "model", "owned_by": "gateway"}] + [{"id": m["id"], "object": "model", "owned_by": m["provider"]} for m in ms], "problems": errs}
+    return {"object": "list", "data": [{"id": n, "object": "model", "owned_by": "gateway"} for n in aigw.AUTO_NAMES] + [{"id": m["id"], "object": "model", "owned_by": m["provider"]} for m in ms], "problems": errs}
 
 
 @router.post("/chat/completions")

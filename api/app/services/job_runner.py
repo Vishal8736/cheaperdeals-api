@@ -19,7 +19,7 @@ from . import sync as Y
 from .agents import track
 
 JOB_AGENT = {"process_pending": "router", "intake_sweep": "sweeper", "tracking_sync": "tracking",
-             "stock_price_sync": "stock", "reconcile": "reconciler", "strategy_run": "strategist", "maintenance": "reporter", "price_watch": "scout", "heartbeat": "reporter", "playbook_run": "playbook", "ai_review": "advisor", "shop_watch": "shop", "catalog_run": "catalog", "affiliate_run": "affiliate", "earnings_run": "affiliate", "pod_run": "pod", "ebook_run": "ebook", "browser_run": "browser", "traffic_run": "traffic", "support_run": "support", "video_run": "video", "ads_run": "ads"}
+             "stock_price_sync": "stock", "reconcile": "reconciler", "strategy_run": "strategist", "maintenance": "reporter", "price_watch": "scout", "heartbeat": "reporter", "playbook_run": "playbook", "ai_review": "advisor", "shop_watch": "shop", "catalog_run": "catalog", "affiliate_run": "affiliate", "earnings_run": "affiliate", "pod_run": "pod", "pod_manager_run": "podmgr", "ebook_run": "ebook", "browser_run": "browser", "traffic_run": "traffic", "support_run": "support", "video_run": "video", "ads_run": "ads"}
 
 
 def run_job(db: Session, rt, job: str, trigger: str = "scheduler") -> dict:
@@ -27,7 +27,7 @@ def run_job(db: Session, rt, job: str, trigger: str = "scheduler") -> dict:
     from . import mode as MODE
     if not MODE.job_allowed(db, job):  # that business is switched off (Business page): its agents stay asleep
         return {"skipped": "affiliate mode" if job in MODE.DROPSHIP_JOBS else "business off", "paused": False}
-    quiet = job in {"process_pending", "intake_sweep", "tracking_sync", "maintenance", "heartbeat", "ai_review", "shop_watch", "catalog_run", "affiliate_run", "earnings_run", "pod_run", "ebook_run", "browser_run", "traffic_run", "support_run"}  # run often; only show runs that did something
+    quiet = job in {"process_pending", "intake_sweep", "tracking_sync", "maintenance", "heartbeat", "ai_review", "shop_watch", "catalog_run", "affiliate_run", "earnings_run", "pod_run", "pod_manager_run", "ebook_run", "browser_run", "traffic_run", "support_run"}  # run often; only show runs that did something
     with track(db, agent, trigger, quiet_if_idle=quiet) as run:
         if job == "process_pending":
             res = O.process_pending(db, rt)
@@ -97,6 +97,13 @@ def run_job(db: Session, rt, job: str, trigger: str = "scheduler") -> dict:
                 run.done(0, "Paused" if res.get("paused") else "Koi POD supplier nahi (Programs page se Printful/Printify jodo)")
             else:
                 run.done(int(res["designs"]), f"{res['designs']} design, {res['products']} product bane" + (f", {res['errors']} mein dikkat (POD page dekho)" if res["errors"] else "") + (f". {res['skipped']}" if res["skipped"] else ""))
+        elif job == "pod_manager_run":
+            from . import pod_manager
+            res = pod_manager.run(db, rt, rt.cfg)
+            if res.get("paused"):
+                run.done(0, "Paused")
+            else:
+                run.done(int(res["fixed"]), f"{res['listed']} POD product dekhe, {res['bad']} mein margin dikkat, {res['fixed']} ki keemat sudhari, {res['errors']} listing fail")
         elif job == "traffic_run":
             from . import traffic
             res = traffic.run(db, rt, rt.cfg)
