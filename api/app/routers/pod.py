@@ -38,7 +38,7 @@ def pod_preview(did: int, db: Session = Depends(get_db)):
     d = db.get(Design, did)
     if d is None:
         raise HTTPException(404)
-    return Response(d.png, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})
+    return Response(D.png_of(d), media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})
 
 
 @router.post("/pod/settings", dependencies=[Depends(verify_csrf)])

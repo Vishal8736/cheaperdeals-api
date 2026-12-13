@@ -628,3 +628,22 @@ Decisions:
 ## v24.53 - POD Manager agent
 Request (Hinglish, verbatim): "abb esme profit aur margine aur sab kuchh dekhane wala manager agent add kar do jo pod ke har chij ko dekhe aur khyal rakhe"
 Decisions: new agent `podmgr` (services/pod_manager.py, job `pod_manager_run` hourly, owned by the POD business switch) + page /podmanager. It audits every listed POD product (margin after payment fee, profit from sold order lines with the frozen unit cost, per-type totals, failed/stuck PodItems, products with no sale for 14+ days) and gives plain-language advice. The only thing it changes by itself is a price that is too low: raised (never lowered) to the minimum margin + 3 points, at most +50% per run, skipping hand-priced products (manual_override) and products with unknown cost; each change goes to the live feed and PriceHistory. Setting `pod_mgr_autofix` (default ON) turns it off. Profit excludes per-order shipping (see Money page).
+
+## v24.54 - POD 24x7 without rate limits, POD Care agent, remaining gaps
+Request (Hinglish, verbatim): "Code me jo jo baki hai use implement karo fully autonomuse lavel par aur aur jo tumhara salah hai wo kamiya na aaye eske liye codes ko enhance kar do aur ye pod framework din bhar kaam kare but bina koi rate limit ko heat kiye 24x7 kaam kare aur eske sabhi agents ko analysis kar ke kaam ke hisab se aur jo kami padh raha hai agent to add kar do"
+Decisions:
+- services/pod_limiter.py: every Printful/Printify call (connectors/pod._call) waits a minimum gap (0.8 s / 0.4 s, well under their limits); HTTP 429 puts that host on a doubling cool-down (1..15 min) during which no request is sent; the POD agent skips its run while any supplier cools down (and its retries too). The daily design quota is spread over 24 hours (LIM.allowance) instead of used in the first runs.
+- New agent `podcare` (services/pod_care.py, every 6 h): stuck-pending listings -> retryable errors; old POD products get their type label (so type-wise shipping/reports work); stored picture of lettering/motif designs older than pod_compact_days (14) is dropped and drawn again on demand (D.png_of), AI art never; POD products with no sale for pod_hide_dead_days (45, 0 = never) go back to draft (not deleted, never hand-priced ones); POD orders waiting 24h+ are reported.
+- services/pod_copy.py: product description (type-specific, size guide for clothes, delivery note), no invented material claims.
+- safe_text also catches leet-speak/spaced spellings of protected names. Still only a word list: no trademark search.
+- Not done on purpose / not possible here: Printful's mockup generator (needs a real account), back/sleeve print placement, personalisation, live shipping rates.
+
+## v24.55 - fixes from the 13 Dec Render diagnostics
+Request (Hinglish, verbatim): "ye abhi ka report hai esko deep me analysis karo aur batao kya dikkat hai"
+Findings and decisions:
+- numpy was missing from api/requirements.txt (the sandbox had it, Render did not): every 3D/texture design crashed pod_run with ModuleNotFoundError. Now pinned (`numpy>=1.26,<3`); and if numpy still cannot be imported, `pod_art.pick` leaves the 3D families out so the agent keeps working with the others.
+- Memory: one 3D render peaked at ~540 MB; the working arrays are now float32 (+ gc after each render): ~150-225 MB peak measured in the sandbox. Render's free server has 512 MB in total, so this is a tighter fit than before, not a proof. If Render restarts with "out of memory", the 3D families can be left out (numpy_ok()).
+- POD products stayed draft: `_activate` asked Printful a second time for the catalog cost of each sync variant and that lookup failed (157/157). A POD product (kind=pod, cost saved at import) now uses the saved cost and stock 999; the Printful lookup also accepts a flat response shape and names the keys it saw if the catalog id is missing. Not verified against the real Printful API.
+- `pod_care.relist_drafts`: draft POD products with a saved cost (never the ones hidden for not selling, hand-priced, or switched off) are listed again, up to 10 per 6-hour run.
+- Stock/price sync: POD products are re-read at most once per 24 h (was every 30 min, 157 supplier calls each), and failures raise ONE alert instead of one per product (was 1000+ alerts that slowed the dashboard).
+- Diagnostics: Render/GitHub/Vercel/Neon CLI "BAD" on the Render server is now "not needed here"; "Ebook business BAND hai" is no longer shown for a business switched off on purpose.

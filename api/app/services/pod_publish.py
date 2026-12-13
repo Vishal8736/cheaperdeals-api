@@ -105,7 +105,8 @@ def publish_item(db: Session, rt, cfg, design: Design, conn: Connection, ptype: 
             kw["design_url"] = design_url(cfg, design, ptype)
         else:
             from . import pod_art
-            kw["png"] = pod_art.for_product(design.png, ptype)
+            from . import pod_designer as _D
+            kw["png"] = pod_art.for_product(_D.png_of(design), ptype)
             kw["fixed_price"] = Decimal(S.get(db, f"pod_price_{ptype}", spec["price"]) or spec["price"])
         item.provider_ref = str(adapter.publish_design(**kw))[:80]
         item.status, item.error = "created", ""
@@ -178,6 +179,9 @@ def _bring_to_store(db: Session, rt, conn: Connection, item: PodItem, design: Op
             p.category = PRODUCT_TYPES[item.ptype]["label"] if item.ptype in PRODUCT_TYPES else p.category
             if ship_mode(db) == "free" and item.ptype in PRODUCT_TYPES:
                 p.selling_price = (Decimal(str(p.selling_price)) + ship_estimate(db, item.ptype)).quantize(Decimal("0.01"))  # shipping is inside the price
+            if design is not None:
+                from . import pod_copy
+                p.description = pod_copy.description(item.ptype, design.text, design.niche, "Shipping keemat mein shamil hai." if ship_mode(db) == "free" else "")
             if pic:
                 p.image_url = pic[:600]  # our own drawn picture of the product (the supplier's thumbnail is just the flat design)
             ok, reason = autocatalog._activate(db, rt, adapter, p)

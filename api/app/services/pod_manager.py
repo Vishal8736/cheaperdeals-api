@@ -50,6 +50,11 @@ def target_price(db: Session, p: Product) -> Decimal:
     return (raw.to_integral_value(rounding=ROUND_UP) - Decimal("0.01")).quantize(Decimal("0.01"))
 
 
+def born(p: Product):
+    """When the product went on sale (Product has no created_at): listed_at, else when the Playbook first saw it, else its last update."""
+    return getattr(p, "listed_at", None) or getattr(p, "playbook_since", None) or getattr(p, "updated_at", None)
+
+
 def product_row(db: Session, p: Product, fee: Decimal, sold: dict) -> dict:
     price, cost = _d(p.selling_price), _d(p.supplier_price)
     t = PP.ptype_of(p)
@@ -66,7 +71,7 @@ def product_row(db: Session, p: Product, fee: Decimal, sold: dict) -> dict:
     else:
         flag = "ok"
     return {"id": p.id, "title": p.title, "ptype": t, "price": price, "cost": cost, "net": _q(net), "margin": _q(margin), "floor": floor, "flag": flag,
-            "manual": bool(p.manual_override), "sold": qty, "revenue": _q(rev), "profit": _q(profit), "age_days": (utcnow() - p.created_at).days if getattr(p, "created_at", None) else 0}
+            "manual": bool(p.manual_override), "sold": qty, "revenue": _q(rev), "profit": _q(profit), "age_days": (utcnow() - born(p)).days if born(p) else 0}
 
 
 def sales(db: Session, days: int = 30) -> dict:

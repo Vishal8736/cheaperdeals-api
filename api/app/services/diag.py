@@ -458,7 +458,10 @@ def health_checks(db, cfg=None) -> list[dict]:
     add("CJ API key", True if cj else (None if _MODE.is_affiliate(db) else False), "daali hui hai" if cj else ("affiliate mode mein zaroori nahi" if _MODE.is_affiliate(db) else "API Keys page par daalo"))
     for w, exe in (("Vercel", "vercel"), ("Render", "render"), ("GitHub", "gh"), ("Neon", "neon")):
         found = shutil.which(exe) or (shutil.which("neonctl") if w == "Neon" else None) or (shutil.which("npx") if w in ("Vercel", "Neon") else None)
-        add(f"{w} CLI", bool(found), found or "PATH mein nahi mili")
+        if not found and os.environ.get("RENDER"):  # v24.55: the CLIs belong on the owner's computer; on Render they are not needed, so it is not a fault
+            add(f"{w} CLI", None, "Render server par zaroori nahi (ye tumhare computer ke liye hai)")
+        else:
+            add(f"{w} CLI", bool(found), found or "PATH mein nahi mili")
     st = launch_state(db)
     add("Pichhla Start/hosting", True if st == "ok" else (False if st == "error" else None), {"ok": "poora hua", "error": "fail hua (Website jodo page par log dekho)", "running": "chal raha hai"}.get(st, "abhi chala nahi"))
     e1 = error_count(db, 1)

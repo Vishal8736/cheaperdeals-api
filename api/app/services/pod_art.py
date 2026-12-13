@@ -133,12 +133,29 @@ def parse_key(style: str) -> Optional[tuple[str, bool]]:
     return (FORMS[int(m)], style.endswith("h")) if m.isdigit() and int(m) < len(FORMS) else None
 
 
+_NP: Optional[bool] = None
+
+
+def numpy_ok() -> bool:
+    """True when numpy can be imported (the 3D art needs it). Checked once."""
+    global _NP
+    if _NP is None:
+        try:
+            import numpy  # noqa: F401
+            _NP = True
+        except Exception:
+            _NP = False
+    return _NP
+
+
 def pick(used: set[tuple[str, str]], n: int, families: Optional[tuple[str, ...]] = None, ptype: Optional[str] = None) -> Optional[tuple[str, bool, str]]:
     """Next unused (form, hoop, palette) for design number n; walks the whole space in a scrambled order so neighbours never look alike. None when it is all used."""
     fit = FITS.get(ptype or "")
     if fit:
         families = (tuple(x for x in families if x in fit) or fit) if families else fit  # a niche whose looks do not suit this product (kadhai on a mug) falls back to what suits it
     pool = [(f, h) for f in FORMS if not families or f.split(":")[0] in families for h in ((False, True) if f.startswith(HOOPABLE) else (False,))]
+    if not numpy_ok():  # no numpy on this machine: the 3D families cannot be drawn, never pick them (the agent keeps working with the others)
+        pool = [(f, h) for f, h in pool if f.split(":")[0] not in ART3D]
     total = len(pool) * len(PAL)
     if not total:
         return None
@@ -663,6 +680,9 @@ def render(form: str, hoop: bool, pal: str, text: str = "") -> bytes:
             img = img.resize((W // 2, H // 2), Image.LANCZOS)
         out = io.BytesIO()
         img.save(out, "PNG", compress_level=6)  # optimize=True is 10x slower on gradient art
+        del img
+        import gc
+        gc.collect()  # v24.55: hand the big working arrays back at once (Render's free server has only 512 MB)
         return out.getvalue()
     else:
         _reaction(d, form, cols, ink, text)

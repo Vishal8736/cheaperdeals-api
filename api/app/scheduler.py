@@ -16,6 +16,7 @@ SCHEDULE = {
     "affiliate_run": (3600, 50),
     "pod_run": (1800, 60),
     "pod_manager_run": (3600, 130),
+    "pod_care_run": (6 * 3600, 150),
     "ebook_run": (3600, 70),
     "browser_run": (120, 35),
     "traffic_run": (3600, 90),

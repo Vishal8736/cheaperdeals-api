@@ -22,7 +22,13 @@ def _call(method: str, url: str, headers: dict, body: Optional[dict] = None, *, 
     data = json.dumps(body).encode() if body is not None else None
     if data is not None:
         headers = {**headers, "Content-Type": "application/json"}
+    from ..services import pod_limiter as LIM
+    wait = LIM.cooling(url)
+    if wait > 0:  # the supplier said "too many requests" a moment ago: do not call it again until the pause is over
+        raise SupplierError(f"{what}: supplier ne abhi roka hai (rate limit), {int(wait)} second baad try hoga.", retryable=True, status_code=429)
+    LIM.wait_turn(url)
     st, raw = AS.request(method, url, headers, data)
+    LIM.note_status(url, st)
     if st in (401, 403):
         raise SupplierError(f"{what}: token galat ya permission nahi (HTTP {st}).", status_code=st)
     if st == 429 or st >= 500:
@@ -133,7 +139,8 @@ class PrintfulSupplier:
         """What Printful charges US for this variant (the base price), never the retail price you set."""
         vid = (sync_variant.get("product") or {}).get("variant_id") or sync_variant.get("variant_id")
         if not vid:
-            raise SupplierError("Printful: is variant ka catalog id nahi mila, cost padh nahi sakte.")
+            raise SupplierError("Printful: is variant ka catalog id nahi mila, cost padh nahi sakte. (jawab mein ye keys the: "
+                                + ", ".join(sorted(str(k) for k in sync_variant)[:12]) + ")")
         d = self._get(f"/products/variant/{vid}", "Printful cost").get("result") or {}
         price = parse_price((d.get("variant") or {}).get("price"))
         if price is None:
@@ -142,7 +149,8 @@ class PrintfulSupplier:
 
     def get_product_info(self, vid: str) -> SupplierProductInfo:
         self._store()
-        sv = (self._get(f"/store/variants/{vid}", "Printful variant").get("result") or {}).get("sync_variant") or {}
+        res = self._get(f"/store/variants/{vid}", "Printful variant").get("result") or {}
+        sv = res.get("sync_variant") or res  # Printful wraps the variant in "sync_variant"; accept the flat shape too
         cost = self.base_cost(sv)
         return SupplierProductInfo(vid=str(vid), stock=999, price=cost)
 

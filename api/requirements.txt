@@ -10,6 +10,8 @@ bcrypt==4.2.1
 tzdata==2024.2
 cryptography==43.0.3
 Pillow>=10.1,<13
+# v24.55: the faux-3D art (pod_art3d) imports numpy; it was missing here, so on Render every 3D design crashed with ModuleNotFoundError.
+numpy>=1.26,<3
 reportlab>=4.0,<6
 paramiko==5.1.0
 # v24.25 MCP server feature: mcp 2.x renamed FastMCP to MCPServer (breaking API change), so pin the 1.x line.

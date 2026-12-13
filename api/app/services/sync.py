@@ -178,7 +178,12 @@ def stock_price_sync(db: Session, rt: Runtime) -> dict:
     markup = S.get_decimal(db, "markup_pct")
     ending = S.get(db, "price_ending")
     products = db.query(Product).filter(Product.supplier_vid != "", Product.source != "sourcing", Product.kind != "affiliate").order_by(Product.id).all()
+    # v24.55: print-on-demand products never run out and their cost rarely changes, so they are re-read at most once a day (not every 30 min:
+    # 157 supplier calls per cycle used up the Printful rate limit and, when one failed, raised 157 alerts).
+    day_ago = utcnow() - timedelta(hours=24)
+    products = [p for p in products if not (p.kind == "pod" and p.last_synced_at is not None and p.last_synced_at > day_ago)]
     fetched = _prefetch(rt, products)
+    pod_failed: list[str] = []
     for p in products:
         stats["checked"] += 1
         err = None
@@ -205,6 +210,10 @@ def stock_price_sync(db: Session, rt: Runtime) -> dict:
             stats["errors"] += 1
             if isinstance(err, SupplierError) and err.retryable:  # CJ busy / slow down: the next run retries, nobody needs to be alerted for it
                 stats["retry_later"] = stats.get("retry_later", 0) + 1
+            elif p.kind == "pod":  # one alert for all POD products, not one each
+                pod_failed.append(p.title)
+                if p.last_synced_at is None:
+                    p.last_synced_at = utcnow()  # do not hammer the supplier again before tomorrow
             else:
                 rt.alert(db, level="warning", source="stock_sync", message=f"Could not read supplier data for '{p.title}': {err}",
                          dedupe_key=f"ss-{p.id}")
@@ -262,6 +271,9 @@ def stock_price_sync(db: Session, rt: Runtime) -> dict:
                      message=f"Could not change visibility of '{p.title}' in the store: {e}")
         db.commit()
     S.mark_run(db, "stock_price_sync", json.dumps(stats))
+    if pod_failed:
+        rt.alert(db, level="warning", source="stock_sync", dedupe_key="ss-pod-all",
+                 message=f"{len(pod_failed)} POD product ka supplier cost abhi padh nahi paya (pehla: '{pod_failed[0][:60]}'). Purani keemat chal rahi hai, kal dobara dekhunga.")
     if stats.get("retry_later"):
         agent_event(db, "stock", f"{stats['retry_later']} product ka supplier data abhi nahi mila (supplier busy): agli baar dobara dekhunga.", "warn")
     db.commit()

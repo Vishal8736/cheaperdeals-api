@@ -71,9 +71,21 @@ FONTS = ["C:/Windows/Fonts/impact.ttf", "C:/Windows/Fonts/arialbd.ttf", "/usr/sh
          "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/Library/Fonts/Arial Bold.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf"]
 
 
+_LEET = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "$": "s", "@": "a", "!": "i"})
+# long, unmistakable names: also caught when written with spaces or symbols in between ("p o k e m o n", "n1k3")
+_SQUASHED = ("pokemon", "nintendo", "minecraft", "fortnite", "spiderman", "batman", "superman", "starbucks", "disney", "marvel", "barbie", "hogwarts", "mickey", "peppa",
+             "netflix", "tiktok", "instagram", "facebook", "gucci", "chanel", "blackpink", "naruto", "adidas", "louisvuitton", "harrypotter", "starwars", "hellokitty", "cocacola")
+
+
 def safe_text(t: str) -> bool:
     t = (t or "").strip()
-    return 3 <= len(t) <= 60 and not BLOCKED.search(t) and bool(re.fullmatch(r"[A-Za-z0-9 '!?,.&:%\-]+", t))
+    if not (3 <= len(t) <= 60) or BLOCKED.search(t) or not re.fullmatch(r"[A-Za-z0-9 '!?,.&:%\-]+", t):
+        return False
+    low = t.lower().translate(_LEET)  # v24.54: leet-speak and spaced-out spellings of a protected name
+    if BLOCKED.search(low):
+        return False
+    squashed = re.sub(r"[^a-z]", "", low)
+    return not any(w in squashed for w in _SQUASHED)
 
 
 def clean_text(t: str) -> str:
@@ -205,6 +217,18 @@ def make_design(db: Session, niche: str, text: str, source: str = "builtin", sty
     db.add(d)
     db.flush()
     return d
+
+
+def png_of(d: Design) -> bytes:
+    """The design's picture. Old designs may have had their stored bytes dropped by the POD care agent (database space); lettering and motif designs are drawn
+    again from their own text/style/palette (same result), AI art cannot be and is never dropped."""
+    if d.png:
+        return d.png
+    if d.source == "motif":
+        from . import pod_art as PA
+        form, hoop = PA.parse_key(d.style)
+        return PA.render(form, hoop, d.palette, d.text)
+    return render(d.text, d.style, d.palette)
 
 
 MOTIF_NICHES = {"kadhai": ("cs", "phulkari", "kantha", "mandala", "paisley", "wreath", "sampler", "sprig"), "memes": ("mascot", "reaction")}

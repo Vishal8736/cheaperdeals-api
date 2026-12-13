@@ -23,7 +23,12 @@ def podmanager_page(request: Request, days: int = 30, db: Session = Depends(get_
         last = json.loads(S.get(db, "pod_mgr_report", "") or "{}")
     except Exception:
         last = {}
-    return page(request, db, "podmanager.html", a=a, last=last, days=days, autofix=S.get(db, "pod_mgr_autofix", "1") not in ("0", "false"),
+    try:
+        care = json.loads(S.get(db, "pod_care_report", "") or "{}")
+    except Exception:
+        care = {}
+    from ..services import pod_limiter
+    return page(request, db, "podmanager.html", a=a, last=last, care=care, cool=int(pod_limiter.any_cooling()), days=days, autofix=S.get(db, "pod_mgr_autofix", "1") not in ("0", "false"),
                 floor=S.get(db, "min_margin_pct", ""), labels={k: v["label"] for k, v in PP.PRODUCT_TYPES.items()})
 
 

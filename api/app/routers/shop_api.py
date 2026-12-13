@@ -63,8 +63,8 @@ def design_png(token: str, p: str = "", db: Session = Depends(get_db)):
     d = db.query(Design).filter(Design.token == token[:32]).first() if token.isalnum() else None
     if d is None:
         raise HTTPException(404)
-    from ..services import pod_art, pod_publish
-    png = pod_art.for_product(d.png, p) if p in pod_publish.PRODUCT_TYPES else d.png  # v24.51: each product gets the art in its own print shape
+    from ..services import pod_art, pod_designer, pod_publish
+    png = pod_art.for_product(pod_designer.png_of(d), p) if p in pod_publish.PRODUCT_TYPES else pod_designer.png_of(d)  # v24.51: each product gets the art in its own print shape
     return Response(png, media_type="image/png", headers={"Cache-Control": "public, max-age=86400", "X-Robots-Tag": "noindex"})
 
 
@@ -72,11 +72,11 @@ def design_png(token: str, p: str = "", db: Session = Depends(get_db)):
 def mockup_jpg(token: str, ptype: str, db: Session = Depends(get_db)):
     """A drawn picture of the product with the design on it (not a photo)."""
     from ..models import Design
-    from ..services import pod_art, pod_publish
+    from ..services import pod_art, pod_designer, pod_publish
     d = db.query(Design).filter(Design.token == token[:32]).first() if token.isalnum() else None
     if d is None or ptype not in pod_publish.PRODUCT_TYPES:
         raise HTTPException(404)
-    return Response(pod_art.mockup(d.png, ptype, d.palette), media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400", "X-Robots-Tag": "noindex"})
+    return Response(pod_art.mockup(pod_designer.png_of(d), ptype, d.palette), media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400", "X-Robots-Tag": "noindex"})
 
 
 @router.get("/go/{pid:int}")

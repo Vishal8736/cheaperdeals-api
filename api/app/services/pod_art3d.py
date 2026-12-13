@@ -94,12 +94,12 @@ def shape_mask(name: str, cx: float = CX, cy: float = CY, r: float = 1000, seed:
 
 def _edge_band(m_half: np.ndarray, px: int) -> np.ndarray:
     im = Image.fromarray((m_half * 255).astype("uint8"))
-    inner = np.asarray(im.filter(ImageFilter.GaussianBlur(px))).astype(float) / 255 > 0.985
-    return np.clip(m_half - inner.astype(float), 0, 1)
+    inner = np.asarray(im.filter(ImageFilter.GaussianBlur(px))).astype(np.float32) / 255 > 0.985
+    return np.clip(m_half - inner.astype(np.float32), 0, 1)
 
 
 def _half(mask_full: Image.Image) -> np.ndarray:
-    return np.asarray(mask_full.resize((HW, HH), Image.BILINEAR)).astype(float) / 255
+    return np.asarray(mask_full.resize((HW, HH), Image.BILINEAR)).astype(np.float32) / 255
 
 
 def _to_rgba(rgb_half: np.ndarray, mask_full: Image.Image) -> Image.Image:
@@ -112,45 +112,47 @@ def _grad(t: np.ndarray, cols: list[str]) -> np.ndarray:
     """Cyclic colour ramp: t in [0,1) -> RGB through the given colours."""
     pts = [_rgb(c) for c in cols] + [_rgb(cols[0])]
     xs = np.linspace(0, 1, len(pts))
-    return np.stack([np.interp(t, xs, [p[i] for p in pts]) for i in range(3)], axis=-1)
+    return np.stack([np.interp(t, xs, [p[i] for p in pts]).astype(np.float32) for i in range(3)], axis=-1)
 
 
 def _fbm(seed: int, octaves: int = 4, base: int = 4) -> np.ndarray:
     rng = np.random.default_rng(seed)
-    acc, amp, tot = np.zeros((HH, HW)), 1.0, 0.0
+    acc, amp, tot = np.zeros((HH, HW), np.float32), 1.0, 0.0
     for o in range(octaves):
         n = base * 2 ** o
         small = rng.random((max(3, int(n * HH / HW) + 2), n + 2))
         im = Image.fromarray((small * 255).astype("uint8")).resize((HW, HH), Image.BICUBIC)
-        acc += np.asarray(im).astype(float) / 255 * amp
+        acc += np.asarray(im).astype(np.float32) / 255 * amp
         tot += amp
         amp *= 0.5
     return acc / tot
 
 
 def _yx():
-    return np.mgrid[0:HH, 0:HW]
+    yy, xx = np.mgrid[0:HH, 0:HW]
+    return yy.astype(np.float32), xx.astype(np.float32)
 
 
 # ------------------------------------------------------------------ 3D
 def inflate(mask_full: Image.Image, color: str, gloss: float = 0.7, depth: float = 1.0) -> Image.Image:
     """Shade a silhouette like an inflated toy: height from the blurred mask, light from the slope, a bright highlight."""
     m = mask_full.resize((HW, HH), Image.BILINEAR)
-    b1 = np.asarray(m.filter(ImageFilter.GaussianBlur(26))).astype(float) / 255
-    b2 = np.asarray(m.filter(ImageFilter.GaussianBlur(110))).astype(float) / 255
+    b1 = np.asarray(m.filter(ImageFilter.GaussianBlur(26))).astype(np.float32) / 255
+    b2 = np.asarray(m.filter(ImageFilter.GaussianBlur(110))).astype(np.float32) / 255
     h = 0.6 * b1 + 0.4 * b2
     gy, gx = np.gradient(h)
     k = 55 * depth
-    nx, ny, nz = -gx * k, -gy * k, np.ones_like(h)
-    inv = 1 / np.sqrt(nx * nx + ny * ny + nz * nz)
-    nx, ny, nz = nx * inv, ny * inv, nz * inv
-    L = np.array([-0.5, -0.62, 0.6])
+    nx, ny = -gx * k, -gy * k
+    inv = 1 / np.sqrt(nx * nx + ny * ny + 1)
+    nx, ny, nz = nx * inv, ny * inv, inv
+    del gx, gy, inv
+    L = np.array([-0.5, -0.62, 0.6], np.float32)
     L = L / np.linalg.norm(L)
     diff = np.clip(nx * L[0] + ny * L[1] + nz * L[2], 0, 1)
-    Hh = L + np.array([0, 0, 1.0])
+    Hh = L + np.array([0, 0, 1.0], np.float32)
     Hh = Hh / np.linalg.norm(Hh)
     spec = np.clip(nx * Hh[0] + ny * Hh[1] + nz * Hh[2], 0, 1) ** 38 * gloss
-    base = np.array(_rgb(color), dtype=float)
+    base = np.array(_rgb(color), dtype=np.float32)
     rgb = base[None, None, :] * (0.34 + 0.8 * diff)[..., None] * (0.8 + 0.2 * np.clip(b1 * 1.6, 0, 1))[..., None] + spec[..., None] * 255 * 0.85
     return _to_rgba(rgb, mask_full)
 
@@ -372,7 +374,7 @@ def _inflate_shapes(form: str, cols, ink):
 def _compose(rgb: np.ndarray, mask_full: Image.Image, ink: str, outline: int = 6) -> Image.Image:
     mh = _half(mask_full)
     edge = _edge_band(mh, outline)[..., None]
-    rgb = rgb * (1 - edge) + np.array(_rgb(ink), dtype=float)[None, None, :] * edge
+    rgb = rgb * (1 - edge) + np.array(_rgb(ink), dtype=np.float32)[None, None, :] * edge
     return _to_rgba(rgb, mask_full)
 
 
@@ -405,12 +407,12 @@ def _wcolor(form, cols, ink):
     s = int(seed)
     base = shape_mask(shape, CX, CY, 1100, s)
     bh = _half(base)
-    soft = np.asarray(Image.fromarray((bh * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(26))).astype(float) / 255
+    soft = np.asarray(Image.fromarray((bh * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(26))).astype(np.float32) / 255
     rough = soft + 0.55 * (_fbm(s * 3 + 9, 5, 4) - 0.5)
     alpha = np.clip((rough - 0.5) * 9, 0, 1)
     f1, f2 = _fbm(s + 100, 4, 3), _fbm(s + 200, 3, 2)
     rgb = _grad((f1 * 0.9 + f2 * 0.4) % 1.0, cols[:4])
-    pool = _edge_band((alpha > 0.5).astype(float), 14)[..., None]
+    pool = _edge_band((alpha > 0.5).astype(np.float32), 14)[..., None]
     rgb = rgb * (1 - 0.28 * pool)
     paper = 0.96 + 0.08 * np.random.default_rng(s).random((HH, HW))
     rgb = rgb * paper[..., None]
@@ -433,16 +435,16 @@ def _halftone(form, cols, ink):
     def dots(offx, gg):
         fx = ((xx + offx + (yy // sp % 2) * sp / 2) % sp) - sp / 2
         fy = (yy % sp) - sp / 2
-        return (np.hypot(fx, fy) < gg * sp * 0.68).astype(float)
+        return (np.hypot(fx, fy) < gg * sp * 0.68).astype(np.float32)
     a = dots(0, g)
     b = dots(sp // 3, 1 - g) * (1 - a)
     mask_full = shape_mask(shape, CX, CY, 1150, 1)
     mh = _half(mask_full)
-    col = np.zeros((HH, HW, 3))
-    col += a[..., None] * np.array(_rgb(cols[0]), float) + b[..., None] * np.array(_rgb(cols[3]), float)
+    col = np.zeros((HH, HW, 3), np.float32)
+    col += a[..., None] * np.array(_rgb(cols[0]), np.float32) + b[..., None] * np.array(_rgb(cols[3]), np.float32)
     alpha = np.clip((a + b) * mh, 0, 1)
     ring = _edge_band(mh, 7)
-    col = col * (1 - ring[..., None]) + np.array(_rgb(cols[1]), float) * ring[..., None]
+    col = col * (1 - ring[..., None]) + np.array(_rgb(cols[1]), np.float32) * ring[..., None]
     alpha = np.clip(alpha + ring, 0, 1)
     im = Image.fromarray(np.clip(col, 0, 255).astype("uint8")).resize((W, H), Image.NEAREST).convert("RGBA")
     im.putalpha(Image.fromarray((alpha * 255).astype("uint8")).resize((W, H), Image.BILINEAR))
@@ -456,7 +458,7 @@ def _topo(form, cols, ink):
     lv = 14 + s % 4 * 3
     f = (v * lv) % 1.0
     line = np.clip(1 - np.minimum(f, 1 - f) / 0.07, 0, 1)[..., None]
-    rgb = np.array(_rgb(ink), float)[None, None, :] * 0.9 * (1 - line) + _grad((v * 1.6) % 1.0, cols[:4]) * line
+    rgb = np.array(_rgb(ink), np.float32)[None, None, :] * 0.9 * (1 - line) + _grad((v * 1.6) % 1.0, cols[:4]) * line
     return _compose(rgb, shape_mask(shape, CX, CY, 1150, s), cols[1], 9)
 
 
@@ -464,7 +466,7 @@ def _sunset(form, cols, ink):
     n = int(form.split(":")[1])
     yy, xx = _yx()
     cx, cy, r = HW / 2, HH / 2 - 40, 560
-    inside = (np.hypot(xx - cx, yy - cy) < r).astype(float)
+    inside = (np.hypot(xx - cx, yy - cy) < r).astype(np.float32)
     t = np.clip((yy - (cy - r)) / (2 * r), 0, 1)
     rgb = _grad(np.clip(t * 0.8, 0, 0.99), [cols[1], cols[0], cols[3]][:3] + [cols[3]])
     stripes = 8 + n * 2
@@ -488,7 +490,7 @@ def _terrazzo(form, cols, ink):
         x, y, r = rnd.randint(0, HW), rnd.randint(0, HH), rnd.randint(22, 90)
         pts = [(x + r * rnd.uniform(0.5, 1) * math.cos(a), y + r * rnd.uniform(0.5, 1) * math.sin(a)) for a in sorted(rnd.uniform(0, 6.28) for _ in range(rnd.randint(3, 6)))]
         d.polygon(pts, fill=_rgb(rnd.choice(chips)))
-    return _compose(np.asarray(rgb).astype(float), shape_mask(shape, CX, CY, 1150, s), ink, 8)
+    return _compose(np.asarray(rgb).astype(np.float32), shape_mask(shape, CX, CY, 1150, s), ink, 8)
 
 
 def _neon(form, cols, ink):
@@ -518,20 +520,20 @@ def _papercut(form, cols, ink):
     cm = shape_mask(shape, CX, CY, 1150, s)
     ch = _half(cm)
     yy, xx = _yx()
-    rgb = np.zeros((HH, HW, 3))
-    rgb[:] = np.array(_rgb(cols[3]), float)
+    rgb = np.zeros((HH, HW, 3), np.float32)
+    rgb[:] = np.array(_rgb(cols[3]), np.float32)
     rnd = random.Random(s * 11 + 5)
     sun = ((xx - HW * (0.4 + 0.2 * rnd.random())) ** 2 + (yy - HH * 0.34) ** 2) < 120 ** 2
-    rgb[sun] = np.array(_rgb(cols[2]), float)
+    rgb[sun] = np.array(_rgb(cols[2]), np.float32)
     for k in range(layers):
         yb = HH * (0.42 + 0.5 * k / layers)
         f1, f2, ph = rnd.uniform(0.004, 0.011), rnd.uniform(0.012, 0.02), rnd.uniform(0, 6)
         wave = yb + 55 * np.sin(xx * f1 + ph) + 22 * np.sin(xx * f2 + ph * 2)
-        lm = (yy > wave).astype(float)
-        sh = np.asarray(Image.fromarray((lm * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(16))).astype(float) / 255
+        lm = (yy > wave).astype(np.float32)
+        sh = np.asarray(Image.fromarray((lm * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(16))).astype(np.float32) / 255
         sh = np.roll(sh, -22, axis=0) * 0.55
         rgb = rgb * (1 - sh[..., None] * (1 - lm[..., None]))
-        col = np.array(_rgb(cols[k % 3]), float) * (0.62 + 0.38 * (k / max(1, layers - 1)))
+        col = np.array(_rgb(cols[k % 3]), np.float32) * (0.62 + 0.38 * (k / max(1, layers - 1)))
         rgb = rgb * (1 - lm[..., None]) + col[None, None, :] * lm[..., None]
     return _compose(rgb, cm, ink, 8)
 

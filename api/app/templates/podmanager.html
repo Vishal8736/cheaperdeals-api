@@ -25,6 +25,8 @@
     <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="autofix" value="1" {{ 'checked' if autofix }}> Kam margin wali keemat khud badhao (minimum margin {{ floor }}% + 3 point, ek baar mein max +50%)</label>
     <button class="btn btn-sm">Save</button></form>
 </section>
+{% if cool %}<p class="mb-4 text-sm"><b>Rate limit pause:</b> supplier ne abhi roka hai, {{ cool }} second baad agent khud dobara chalega.</p>{% endif %}
+{% if care.at %}<p class="muted text-sm mb-4">POD Care (last {{ care.at }}): {{ care.unstuck }} atki listing, {{ care.tagged }} type label, {{ care.compacted }} design ki jagah khaali, {{ care.hidden }} bina-bikri product hide, {{ care.orders_waiting }} POD order atke.</p>{% endif %}
 <section class="mb-6">
   <h2 class="font-bold mb-2">Product type ke hisaab se</h2>
   <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left"><th>Type</th><th>Listed</th><th>Bike</th><th>Revenue</th><th>Profit</th><th>Avg margin</th><th>Dikkat</th></tr></thead><tbody>

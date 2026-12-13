@@ -195,8 +195,8 @@ def attention(c: dict, on=None) -> list[str]:
             out.append("POD: design bane par koi product list nahi hua (Printful/Printify connection ya store check karo).")
         if p.get("items_by_status", {}).get("error"):
             out.append(f"POD: {p['items_by_status']['error']} item error me hain: " + "; ".join(p.get("recent_errors", [])[:2]))
-    if e and "error" not in e and e.get("ebooks_total", 0) == 0:
-        out.append("Ebook business BAND hai (Businesses page par ON karo)." if on is not None and "ebook" not in on else "Ebook: chalu hai par abhi tak koi ebook nahi bani.")
+    if e and "error" not in e and e.get("ebooks_total", 0) == 0 and (on is None or "ebook" in on):  # v24.55: a business that is switched off on purpose is not a problem to nag about
+        out.append("Ebook: chalu hai par abhi tak koi ebook nahi bani.")
     if d.get("products_total") == 0 and on is not None and not ({"dropship", "affiliate"} & set(on)):
         out.append("Koi product business ON nahi: ads/video agents ke paas banane ko kuch nahi.")
     elif d.get("products_total") == 0:

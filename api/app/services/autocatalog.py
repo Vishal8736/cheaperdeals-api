@@ -43,10 +43,16 @@ def _activate(db: Session, rt, adapter, p: Product) -> tuple[bool, str]:
     """Read the supplier's real stock/price for a fresh draft and put it on the website if it is sellable. Returns (listed, why not)."""
     from . import shop
     from .orders import effective_min_margin
-    try:
-        info = adapter.get_product_info(p.supplier_vid)
-    except SupplierError as e:
-        return False, f"supplier data nahi mila ({str(e)[:80]})"
+    if p.kind == "pod" and Decimal(p.supplier_price or 0) > 0:
+        # v24.55: a print-on-demand product has no stock and its cost was read when it was imported; asking the supplier again for every
+        # product only made Printful's catalog the weak point (157 products stayed hidden because that second lookup failed).
+        from types import SimpleNamespace
+        info = SimpleNamespace(stock=999, price=Decimal(p.supplier_price))
+    else:
+        try:
+            info = adapter.get_product_info(p.supplier_vid)
+        except SupplierError as e:
+            return False, f"supplier data nahi mila ({str(e)[:80]})"
     p.stock, p.last_synced_at = int(info.stock), utcnow()
     if Decimal(info.price) > 0:
         p.supplier_price = Decimal(info.price)

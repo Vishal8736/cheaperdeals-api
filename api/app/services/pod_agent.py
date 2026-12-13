@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from ..db import utcnow
 from ..models import AgentEvent, Connection, Design, PodItem
 from . import pod_designer as D
+from . import pod_limiter as LIM
 from . import pod_publish as PP
 from . import settings_service as S
 from . import trends as TR
@@ -32,6 +33,10 @@ def run(db: Session, rt, cfg) -> dict:
     if not conns:
         _note_once(db, "POD: koi Printful/Printify connection chalu nahi, isliye design nahi bana (Connect page par jodo).")
         return {"none": True}
+    cool = LIM.any_cooling()
+    if cool > 0:  # a supplier said "too many requests": stay quiet until its pause is over (v24.54)
+        _note_once(db, f"POD: supplier ne rate limit lagaya, {int(cool)} second ruk raha hoon (khud dobara chalega).", "info")
+        return {"designs": 0, "products": 0, "errors": 0, "skipped": f"rate limit pause {int(cool)}s", "cooling": int(cool)}
     c = D.config(db)
     day = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
     made_today = db.query(Design).filter(Design.created_at >= day).count()
@@ -40,6 +45,8 @@ def run(db: Session, rt, cfg) -> dict:
     res["retried"] = retry_errors(db, rt, cfg, 3)
     db.commit()
     todo = min(c["batch"], c["daily"] - made_today)
+    now = utcnow()
+    todo = min(todo, LIM.allowance(c["daily"], made_today, now.hour + now.minute / 60.0, c["batch"]))  # v24.54: spread the day's designs over 24 hours instead of a burst
     types = [t for t in c["types"] if t in PP.PRODUCT_TYPES]
     if not types:
         _note_once(db, "POD: koi product type chuna nahi, isliye design nahi bana (POD page par type chuno).")
@@ -50,6 +57,9 @@ def run(db: Session, rt, cfg) -> dict:
     if trend_niche:
         res["trend_niche"] = trend_niche
     for i in range(max(0, todo)):
+        if LIM.any_cooling() > 0:
+            res["skipped"] = "supplier ne rate limit lagaya, baaki designs agli baar"
+            break
         niche = trend_niche if (trend_niche and i == 0) else c["niches"][(db.query(Design).count()) % len(c["niches"])]
         pick = D.slogans(db, niche, 1)
         if not pick:
@@ -89,6 +99,8 @@ PERMANENT = ("nahi mila", "stock mein nahi", "public link", "push nahi karta", "
 
 
 def retry_errors(db: Session, rt, cfg, limit: int = 6, manual: bool = False) -> int:
+    if LIM.any_cooling() > 0:
+        return 0
     n = tried = 0  # n = how many worked this time
     for it in db.query(PodItem).filter(PodItem.status == "error").order_by(PodItem.id.desc()).limit(limit * 6).all():
         if tried >= limit:
