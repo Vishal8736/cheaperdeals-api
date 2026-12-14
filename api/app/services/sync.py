@@ -182,6 +182,7 @@ def stock_price_sync(db: Session, rt: Runtime) -> dict:
     # 157 supplier calls per cycle used up the Printful rate limit and, when one failed, raised 157 alerts).
     day_ago = utcnow() - timedelta(hours=24)
     products = [p for p in products if not (p.kind == "pod" and p.last_synced_at is not None and p.last_synced_at > day_ago)]
+    db.commit()  # v24.55: end the open transaction BEFORE the slow supplier calls; Neon drops an idle-in-transaction connection and the rest of the run died with PendingRollbackError
     fetched = _prefetch(rt, products)
     pod_failed: list[str] = []
     for p in products:

@@ -15,7 +15,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..db import utcnow
-from ..models import (FAILED_MANUAL, FAILED_RETRY, PENDING_APPROVAL, RECEIVED, VALIDATED, Design, Order, OrderItem, PodItem, Product)
+from ..models import (Alert, FAILED_MANUAL, FAILED_RETRY, PENDING_APPROVAL, RECEIVED, VALIDATED, Design, Order, OrderItem, PodItem, Product)
 from . import pod_publish as PP
 from . import settings_service as S
 from .agents import event
@@ -112,6 +112,18 @@ def relist_drafts(db: Session, rt) -> int:
     return n
 
 
+def clean_alerts(db: Session) -> int:
+    """v24.55: the old per-product 'could not read supplier data' alerts of POD products that are on the website now are closed (up to 1500 per run)."""
+    listed = {p.id for p in db.query(Product.id).filter(Product.kind == "pod", Product.listing_status == "listed").all()}
+    n = 0
+    for a in db.query(Alert).filter(Alert.resolved.is_(False), Alert.source == "stock_sync", Alert.dedupe_key.like("ss-%")).limit(1500).all():
+        key = a.dedupe_key[3:]
+        if key.isdigit() and int(key) in listed:
+            a.resolved = True
+            n += 1
+    return n
+
+
 def waiting_orders(db: Session) -> int:
     cut = utcnow() - timedelta(hours=24)
     q = (db.query(Order.id).join(OrderItem, OrderItem.order_id == Order.id).join(Product, Product.id == OrderItem.product_id)
@@ -122,7 +134,7 @@ def waiting_orders(db: Session) -> int:
 def run(db: Session, rt=None, cfg=None) -> dict:
     if S.get_bool(db, "paused"):
         return {"paused": True}
-    res = {"unstuck": unstick(db), "tagged": tag_types(db), "compacted": compact_designs(db), "hidden": hide_dead(db), "relisted": relist_drafts(db, rt), "orders_waiting": waiting_orders(db)}
+    res = {"unstuck": unstick(db), "tagged": tag_types(db), "compacted": compact_designs(db), "hidden": hide_dead(db), "relisted": relist_drafts(db, rt), "alerts_closed": clean_alerts(db), "orders_waiting": waiting_orders(db)}
     S.set_value(db, "pod_care_report", json.dumps({**res, "at": utcnow().isoformat(timespec="seconds")}))
     if res["hidden"]:
         event(db, "podcare", f"{res['hidden']} POD product ({_int(db, 'pod_hide_dead_days', 45)}+ din se bina bikri) shop se hataye gaye (draft; wapas listed kar sakte ho).", "info")

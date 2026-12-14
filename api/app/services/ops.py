@@ -299,7 +299,10 @@ def export_json(database) -> dict:
                     elif isinstance(v, Decimal):
                         v = str(v)
                     elif isinstance(v, (bytes, bytearray)):
-                        v = {"__b64__": base64.b64encode(bytes(v)).decode()}
+                        if t.name == "designs" and k == "png" and r.get("source") in ("builtin", "motif"):
+                            v = {"__b64__": ""}  # v24.56: drawn again from text/style/palette on demand (D.png_of); keeps the backup (and Render's memory) small
+                        else:
+                            v = {"__b64__": base64.b64encode(bytes(v)).decode()}
                     elif hasattr(v, "isoformat"):
                         v = v.isoformat()
                     row[k] = v

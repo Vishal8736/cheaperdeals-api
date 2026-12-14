@@ -647,3 +647,15 @@ Findings and decisions:
 - `pod_care.relist_drafts`: draft POD products with a saved cost (never the ones hidden for not selling, hand-priced, or switched off) are listed again, up to 10 per 6-hour run.
 - Stock/price sync: POD products are re-read at most once per 24 h (was every 30 min, 157 supplier calls each), and failures raise ONE alert instead of one per product (was 1000+ alerts that slowed the dashboard).
 - Diagnostics: Render/GitHub/Vercel/Neon CLI "BAD" on the Render server is now "not needed here"; "Ebook business BAND hai" is no longer shown for a business switched off on purpose.
+
+## v24.56 - stock sync PendingRollbackError, old alerts
+Request (Hinglish, verbatim): (diagnostics file 14 Dec 01:25 sent; no text beyond the attachment)
+- Render now runs v24.55: POD products list (62 listed, 6 POD items listed). Remaining fault: `stock_price_sync` failed 19 of 50 runs with `PendingRollbackError` (Neon closes a connection that sat idle in a transaction while the slow supplier calls ran). Fix: the sync commits before the supplier calls, and the Postgres pool recycles connections after 240 s. Not reproduced against real Neon (the traceback's first line was not in the report).
+- `pod_care.clean_alerts`: old "could not read supplier data" alerts of POD products that are listed now are closed (up to 1500 per run) - they were the 1001 open alerts.
+- Seen in the report, not code: CJ says "Your API access has been disabled" (CJ account side; not needed while only POD is ON).
+
+## v24.57 - Render "exceeded its memory limit"
+Request (Hinglish, verbatim): "Yeh ak email aaya hai eske hisab se bhe update kar do" (Render mail: cheaperdeals-api exceeded its memory limit, automatic restart)
+- Likely causes (not measured on Render; no memory graph was sent): (1) 3D/texture art: 110-225 MB per design even after v24.55, and several could run at once (Printful fetching designs/mockups while the POD agent draws); (2) mockup pictures decode a 3000x3600 PNG on every request; (3) the launcher's /internal/backup-json built the whole database (design pictures as base64, 3 copies) in memory.
+- Fixes: one big picture at a time (lock around 3D art and mockups); memory given back to the system after each (malloc_trim); `pod_art.headroom_ok()` (limit from POD_MEM_MB, cgroup, or 512 on Render, minus the process RSS) - when short of memory the heavy families are not picked (light ones like neon/grunge and all non-3D designs still are); backup JSON leaves out pictures of builtin/motif designs (drawn again on demand) and is written to gzip piece by piece.
+- Still true: the free 512 MB server is small. If it keeps restarting, set the Render env POD_MEM_MB lower (e.g. 400) so 3D art is skipped earlier, or pay for the 2 GB instance.

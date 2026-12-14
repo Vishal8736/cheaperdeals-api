@@ -43,6 +43,7 @@ def make_engine(url: str) -> Engine:
         return create_engine(
             url,
             pool_pre_ping=True,
+            pool_recycle=240,  # v24.55: Neon closes idle connections after a few minutes; never reuse an old one
             connect_args={"options": f"-c search_path={SCHEMA}"},
         )
     if url.startswith("sqlite"):

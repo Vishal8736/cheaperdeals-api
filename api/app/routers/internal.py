@@ -168,7 +168,12 @@ def backup_json(request: Request):
     import gzip
     from fastapi.responses import Response
     from ..services import ops
-    data = gzip.compress(json.dumps(ops.export_json(request.app.state.database), default=str).encode())
+    import io
+    buf = io.BytesIO()
+    with gzip.GzipFile(fileobj=buf, mode="wb") as gz:  # v24.56: written piece by piece, not as one huge string
+        for chunk in json.JSONEncoder(default=str).iterencode(ops.export_json(request.app.state.database)):
+            gz.write(chunk.encode())
+    data = buf.getvalue()
     if len(data) > ops.MAX_EXPORT_BYTES:
         return Response(status_code=413)
     return Response(content=data, media_type="application/gzip")

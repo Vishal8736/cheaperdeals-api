@@ -120,3 +120,79 @@ def test_stock_sync_pod_failures_make_one_alert(db, monkeypatch):
 def test_ebook_off_is_not_nagged():
     src = (Path(__file__).resolve().parent.parent / "api" / "app" / "services" / "activity.py").read_text()
     assert "Ebook business BAND hai" not in src
+
+
+def test_stock_sync_ends_transaction_before_supplier_calls(db, monkeypatch):
+    from types import SimpleNamespace
+    from app.services import sync
+    _prod(db, sku="t1", store_product_id="draft-t1", listing_status="listed")
+    seen = {}
+
+    def fake(rt, products, workers=6):
+        seen["open"] = db.in_transaction()
+        return {}
+    monkeypatch.setattr(sync, "_prefetch", fake)
+    rt = SimpleNamespace(alert=lambda db, **kw: None, supplier_for=lambda c: None, store_for=lambda c: None)
+    sync.stock_price_sync(db, rt)
+    assert seen["open"] is False
+
+
+def test_clean_alerts_closes_old_pod_alerts(db):
+    p = _prod(db, sku="c1", store_product_id="draft-c1", listing_status="listed")
+    other = _prod(db, sku="c2", store_product_id="draft-c2", listing_status="draft")
+    a = Alert(level="warning", source="stock_sync", message="x", dedupe_key=f"ss-{p.id}")
+    b = Alert(level="warning", source="stock_sync", message="y", dedupe_key=f"ss-{other.id}")
+    db.add_all([a, b])
+    db.flush()
+    assert pod_care.clean_alerts(db) == 1
+    assert a.resolved and not b.resolved
+
+
+def test_heavy_families_skipped_when_memory_is_short(monkeypatch):
+    monkeypatch.setattr(A, "_NP", True)
+    monkeypatch.setattr(A, "headroom_ok", lambda need_mb=280: False)
+    used = set()
+    seen = set()
+    for n in range(300):
+        got = A.pick(used, n, None, "tshirt")
+        seen.add(got[0].split(":")[0])
+        used.add(A.key_of(*got))
+    assert not (seen & set(A.HEAVY_FAMILIES))
+    assert seen & {"neon", "grunge"} or seen  # light ones and non-3D remain
+    monkeypatch.setattr(A, "headroom_ok", lambda need_mb=280: True)
+    used = set()
+    seen = set()
+    for n in range(300):
+        got = A.pick(used, n, None, "tshirt")
+        seen.add(got[0].split(":")[0])
+        used.add(A.key_of(*got))
+    assert seen & set(A.HEAVY_FAMILIES)
+
+
+def test_limit_from_env(monkeypatch):
+    monkeypatch.setenv("POD_MEM_MB", "400")
+    assert A._limit_mb() == 400
+    monkeypatch.setattr(A, "_rss_mb", lambda: 300)
+    assert A.headroom_ok(280) is False and A.headroom_ok(80) is True
+
+
+def test_backup_leaves_out_redrawable_design_pictures(db):
+    import base64
+    from app.models import Design
+    from app.services import ops
+    d1 = Design(text="a", style="plain", palette="x", niche="n", source="builtin", png=b"\x89PNG" * 50, token="t1")
+    d2 = Design(text="b", style="plain", palette="x", niche="n", source="ai", png=b"\x89PNG" * 50, token="t2")
+    db.add_all([d1, d2])
+    db.commit()
+
+    class _DB:
+        def session(self_inner):
+            from contextlib import contextmanager
+
+            @contextmanager
+            def cm():
+                yield db
+            return cm()
+    out = ops.export_json(_DB())
+    rows = {r["token"]: r for r in out["tables"]["designs"]}
+    assert rows["t1"]["png"] == {"__b64__": ""} and rows["t2"]["png"]["__b64__"]

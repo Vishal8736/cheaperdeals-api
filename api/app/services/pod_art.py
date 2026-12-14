@@ -13,7 +13,9 @@ product picture around it (a plain drawing, not a photo)."""
 from __future__ import annotations
 
 import io
+import os
 import re
+import threading
 import math
 import random
 from typing import Optional
@@ -134,6 +136,51 @@ def parse_key(style: str) -> Optional[tuple[str, bool]]:
 
 
 _NP: Optional[bool] = None
+HEAVY = threading.Lock()  # v24.56: only ONE big picture (3D art, product mockup) is drawn at a time; several at once blew Render's 512 MB limit
+HEAVY_FAMILIES = ("wcolor", "marble", "papercut", "halftone", "tiedye", "m3", "an3", "inf", "puffy", "extr", "topo", "sunset", "terrazzo")  # measured 110-225 MB each; neon and grunge are light
+
+
+def _limit_mb() -> int:
+    """The memory this server may use: POD_MEM_MB, else the container limit, else 512 on Render, else unknown (0)."""
+    try:
+        if os.environ.get("POD_MEM_MB"):
+            return int(os.environ["POD_MEM_MB"])
+        for f in ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"):
+            try:
+                v = open(f).read().strip()
+                if v.isdigit() and int(v) < 1 << 40:
+                    return int(v) // (1 << 20)
+            except OSError:
+                pass
+    except ValueError:
+        pass
+    return 512 if os.environ.get("RENDER") else 0
+
+
+def _rss_mb() -> int:
+    try:
+        for line in open("/proc/self/status"):
+            if line.startswith("VmRSS:"):
+                return int(line.split()[1]) // 1024
+    except OSError:
+        pass
+    return 0
+
+
+def headroom_ok(need_mb: int = 280) -> bool:
+    """False when this server is short of memory for a big picture right now (then the heavy 3D families are not picked)."""
+    lim = _limit_mb()
+    return True if not lim else lim - _rss_mb() >= need_mb
+
+
+def trim_memory() -> None:
+    import gc
+    gc.collect()
+    try:
+        import ctypes
+        ctypes.CDLL("libc.so.6").malloc_trim(0)  # give freed memory back to the system (Python keeps it otherwise)
+    except Exception:
+        pass
 
 
 def numpy_ok() -> bool:
@@ -156,6 +203,8 @@ def pick(used: set[tuple[str, str]], n: int, families: Optional[tuple[str, ...]]
     pool = [(f, h) for f in FORMS if not families or f.split(":")[0] in families for h in ((False, True) if f.startswith(HOOPABLE) else (False,))]
     if not numpy_ok():  # no numpy on this machine: the 3D families cannot be drawn, never pick them (the agent keeps working with the others)
         pool = [(f, h) for f, h in pool if f.split(":")[0] not in ART3D]
+    elif not headroom_ok():
+        pool = [(f, h) for f, h in pool if f.split(":")[0] not in HEAVY_FAMILIES] or pool
     total = len(pool) * len(PAL)
     if not total:
         return None
@@ -675,15 +724,17 @@ def render(form: str, hoop: bool, pal: str, text: str = "") -> bytes:
         _mascot(d, form, cols, ink, text)
     elif fam in ART3D:
         from . import pod_art3d
-        img = pod_art3d.render(form, pal, text)
-        if fam in SOFT:  # smooth gradients make huge PNGs (8-12 MB) and every design is kept in the database, so these are saved at 1500x1800 (soft art loses nothing when printers scale it up)
-            img = img.resize((W // 2, H // 2), Image.LANCZOS)
-        out = io.BytesIO()
-        img.save(out, "PNG", compress_level=6)  # optimize=True is 10x slower on gradient art
-        del img
-        import gc
-        gc.collect()  # v24.55: hand the big working arrays back at once (Render's free server has only 512 MB)
-        return out.getvalue()
+        with HEAVY:
+            img = pod_art3d.render(form, pal, text)
+            if fam in SOFT:  # smooth gradients make huge PNGs (8-12 MB) and every design is kept in the database, so these are saved at 1500x1800 (soft art loses nothing when printers scale it up)
+                img = img.resize((W // 2, H // 2), Image.LANCZOS)
+            out = io.BytesIO()
+            img.save(out, "PNG", compress_level=6)  # optimize=True is 10x slower on gradient art
+            del img
+            data = out.getvalue()
+            del out
+            trim_memory()  # v24.55/56: hand the big working arrays back at once (Render's free server has only 512 MB)
+        return data
     else:
         _reaction(d, form, cols, ink, text)
     if hoop and form.startswith(HOOPABLE):
@@ -728,6 +779,14 @@ def _lum(hexcol: str) -> float:
 
 
 def mockup(master: bytes, ptype: str, pal: str = "") -> bytes:
+    with HEAVY:
+        try:
+            return _mockup(master, ptype, pal)
+        finally:
+            trim_memory()
+
+
+def _mockup(master: bytes, ptype: str, pal: str = "") -> bytes:
     """A simple drawn product picture (1000x1000 JPEG) with the design on it. A plain illustration, NOT a photo of the real product."""
     from . import pod_publish as PP
     S = 1000
