@@ -15,7 +15,7 @@ SITE_DIR = Path(__file__).resolve().parent / "storefront"
 COOKIE = "cd_gate"
 COOKIE_AGE = 12 * 3600
 PUBLIC_PREFIX = ("/shop/", "/webhooks/", "/internal/", "/static/", "/feed/", "/mcpapi/", "/aiapi/")
-PUBLIC_EXACT = {"/mcpapi", "/ping", "/health", "/shop", "/favicon.svg", "/favicon.ico"}
+PUBLIC_EXACT = {"/mcpapi", "/ping", "/health", "/shop", "/favicon.svg", "/favicon.ico", "/manifest.webmanifest", "/sw.js"}
 STORE_FILES = {"app.js", "config.js", "legal.js", "tailwind.css", "favicon.svg", "privacy.html", "terms.html", "refund.html", "shipping.html", "ebooks.html"}
 ALIASES = {"/blog": "/shop/blog", "/sitemap.xml": "/shop/sitemap.xml", "/robots.txt": "/shop/robots.txt"}
 TYPES = {".js": "text/javascript", ".css": "text/css", ".html": "text/html; charset=utf-8", ".svg": "image/svg+xml"}

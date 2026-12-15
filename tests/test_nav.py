@@ -98,3 +98,11 @@ def test_new_status_words_and_nav_headers_are_in_the_hinglish_dictionary():
     # and the translation layer actually swaps it when rendered inside a page
     assert translate_html("<span>Needs a human</span>") == "<span>Insaan chahiye</span>"
     assert translate_html("<h2>Orders and Money</h2>") == "<h2>Orders aur Paisa</h2>"
+
+
+def test_mobile_app_page_and_menu_entry(client):
+    login(client)
+    r = client.get("/mobileapp")
+    assert r.status_code == 200 and "App install karo" in r.text
+    assert 'href="/mobileapp"' in _nav_html(client.get("/").text)
+    assert 'rel="manifest"' in client.get("/").text and "/sw.js" in client.get("/").text

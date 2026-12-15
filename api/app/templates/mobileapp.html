@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Mobile app - AIO Autonomous Business Framework{% endblock %}
+{% block livemode %}off{% endblock %}
+{% block content %}
+<div class="mb-5"><h1 class="display text-3xl font-extrabold">Mobile app: phone se full control</h1>
+  <p class="muted mt-1 max-w-[75ch]">Ye dashboard apne phone par ek <b>asli app jaisa</b> install ho sakta hai: apna icon, full-screen (bina address bar), home screen se seedha khulta hai. Dashboard ke saare page (orders, approvals, products, alerts, agents, settings...) wahi hain, to control bhi poora milta hai. Version {{ version }}.</p></div>
+
+<div class="panel mb-5"><div class="panel-b">
+  <h2 class="font-bold mb-2">1. Install (Android, Chrome)</h2>
+  <ol class="list-decimal pl-5 space-y-1 text-sm">
+    <li>Phone ke <b>Chrome</b> mein apna private admin link kholo (isi page tak aao), login karo.</li>
+    <li>Neeche ka <b>"App install karo"</b> button dabao. (Na dikhe to Chrome ka menu <b>&#8942;</b> &rarr; <b>"Install app"</b> / <b>"Add to Home screen"</b>.)</li>
+    <li>Home screen par <b>AIO</b> icon aa jaayega. Usse kholo: ye app ki tarah chalega.</li>
+  </ol>
+  <button id="aio-install" class="btn btn-primary mt-3" style="display:none" type="button">App install karo</button>
+  <p id="aio-install-note" class="help mt-2">Ye button tabhi dikhta hai jab phone ka Chrome install ke liye taiyaar ho. Pehli baar thoda ruko (kuch second), ya upar wale menu se install karo.</p>
+  <p id="aio-installed" class="help mt-2" style="display:none"><b>Ye app pehle se install hai.</b></p>
+</div></div>
+
+<div class="panel mb-5"><div class="panel-b">
+  <h2 class="font-bold mb-2">2. Zaroori baatein</h2>
+  <ul class="list-disc pl-5 space-y-1 text-sm">
+    <li><b>Private link</b> ek baar phone ke browser mein kholna padta hai (Website jodo page &rarr; "Private link"). Uske baad ~12 ghante tak app seedha khulta hai; uske baad wahi link dobara kholo, phir login.</li>
+    <li>Link aur password kisi ko mat do. App mein koi password save nahi hota; wo sirf tumhare browser ka login hai.</li>
+    <li>Render free server so jaata hai: pehla khulna 30-60 second le sakta hai.</li>
+    <li>Real <b>.apk file</b> Play Store ke liye alag banti hai (Android Studio chahiye). Ye install uska aasan, free tareeka hai aur har update par apne aap naya ho jaata hai (dobara install nahi karna padta).</li>
+  </ul>
+</div></div>
+
+<div class="panel"><div class="panel-b">
+  <h2 class="font-bold mb-2">3. iPhone par</h2>
+  <p class="text-sm">Safari mein link kholo &rarr; Share &rarr; <b>"Add to Home Screen"</b>.</p>
+</div></div>
+
+<script>
+(function(){
+  var b=document.getElementById('aio-install'), note=document.getElementById('aio-install-note'), done=document.getElementById('aio-installed');
+  if(window.matchMedia('(display-mode: standalone)').matches){done.style.display='';note.style.display='none';return}
+  function show(){ if(window.__aioInstall){b.style.display='';note.style.display='none'} }
+  show(); document.addEventListener('aio-installable',show);
+  b.addEventListener('click',function(){var e=window.__aioInstall; if(!e)return; e.prompt(); e.userChoice.finally(function(){window.__aioInstall=null;b.style.display='none'})});
+})();
+</script>
+{% endblock %}

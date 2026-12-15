@@ -196,3 +196,26 @@ def test_backup_leaves_out_redrawable_design_pictures(db):
     out = ops.export_json(_DB())
     rows = {r["token"]: r for r in out["tables"]["designs"]}
     assert rows["t1"]["png"] == {"__b64__": ""} and rows["t2"]["png"]["__b64__"]
+
+
+def test_mobile_app_pwa(client_factory=None):
+    from fastapi.testclient import TestClient
+    from app.config import Config
+    from app.main import create_app
+    cfg = Config(app_env="test", database_url="sqlite:///:memory:", secret_key="s" * 32, internal_api_key="k" * 32, admin_username="owner$$x",
+                 admin_password="test-pass-$$&&-9", timezone="UTC")
+    with TestClient(create_app(cfg)) as c:
+        m = c.get("/manifest.webmanifest")
+        assert m.status_code == 200
+        j = m.json()
+        assert j["display"] == "standalone" and {i["sizes"] for i in j["icons"]} >= {"192x192", "512x512"}
+        assert any(i.get("purpose") == "maskable" for i in j["icons"])
+        for i in j["icons"]:
+            assert c.get(i["src"]).status_code == 200
+        sw = c.get("/sw.js")
+        assert sw.status_code == 200 and "javascript" in sw.headers["content-type"] and sw.headers["service-worker-allowed"] == "/"
+
+
+def test_gate_lets_manifest_and_sw_through_without_cookie():
+    from app import gate
+    assert {"/manifest.webmanifest", "/sw.js"} <= gate.PUBLIC_EXACT

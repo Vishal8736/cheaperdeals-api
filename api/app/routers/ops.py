@@ -244,9 +244,41 @@ def track(token: str, request: Request, db: Session = Depends(get_db)):
 
 @router.get("/manifest.webmanifest")
 def manifest():
-    return JSONResponse({"name": "AIO Autonomous Business Framework", "short_name": "AIO", "start_url": "/", "display": "standalone", "background_color": "#F2F2EF",
-                         "theme_color": "#6A4CFF", "icons": [{"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}]},
+    """v24.58: installable on Android (Chrome makes a real app icon from this). Public on purpose (a browser fetches it without the private cookie) - it holds no secret."""
+    sc = lambda n, u, i: {"name": n, "short_name": n, "url": u, "icons": [{"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"}]}  # noqa: E731
+    return JSONResponse({"id": "/?app=1", "name": "AIO Autonomous Business Framework", "short_name": "AIO", "description": "Apna business mobile se control karo",
+                         "start_url": "/?app=1", "scope": "/", "display": "standalone", "orientation": "portrait", "lang": "hi-IN",
+                         "background_color": "#F2F2EF", "theme_color": "#6A4CFF", "categories": ["business", "productivity"],
+                         "icons": [{"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+                                   {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+                                   {"src": "/static/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+                                   {"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}],
+                         "shortcuts": [sc("Orders", "/orders", ""), sc("Approvals", "/approvals", ""), sc("Alerts", "/alerts", ""), sc("Products", "/products", "")]},
                         media_type="application/manifest+json")
+
+
+SW_JS = """// AIO app shell: no caching of admin pages (they are private and live); only a friendly offline page.
+self.addEventListener('install', e => self.skipWaiting());
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', e => {
+  if (e.request.mode !== 'navigate') return;
+  e.respondWith(fetch(e.request).catch(() => new Response(
+    '<meta name=viewport content="width=device-width"><body style="font-family:sans-serif;padding:2rem;text-align:center"><h2>Internet nahi hai</h2><p>Net chalu karke dobara kholo.</p><button onclick="location.reload()">Dobara try</button>',
+    {headers: {'content-type': 'text/html; charset=utf-8'}})));
+});
+"""
+
+
+@router.get("/sw.js")
+def service_worker():
+    from fastapi.responses import Response
+    return Response(SW_JS, media_type="text/javascript", headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"})
+
+
+@auth.get("/mobileapp", response_class=HTMLResponse)
+def mobileapp_page(request: Request, db: Session = Depends(get_db)):
+    """v24.58: install this dashboard on an Android phone as an app (PWA)."""
+    return page(request, db, "mobileapp.html", version=OPS.VERSION)
 
 
 # ---- returns, invoice, risk (profit & loss itself lives in services/pnl.py + routers/pnl.py, since v24.12) ---

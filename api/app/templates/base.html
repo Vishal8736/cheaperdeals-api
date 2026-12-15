@@ -13,6 +13,8 @@
 <script src="/static/htmx.min.js" defer></script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 28'%3E%3Cpath d='M12 0l12 6v22H0V6z' fill='%236A4CFF'/%3E%3Ccircle cx='12' cy='9' r='3' fill='%23FFFFFF'/%3E%3C/svg%3E">
 <link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#6A4CFF">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<script>window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__aioInstall=e;document.dispatchEvent(new Event('aio-installable'))});if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){})})}</script>
 </head>
 <body hx-headers='{"X-CSRF-Token": "{{ csrf_token(request) }}"}'>
 {# v24.9: the menu used to be 37 links in 3 mislabeled groups (e.g. the "Catalog" header sat over P&L, Earnings, Connect,
@@ -20,7 +22,7 @@
    do, so nothing sits under the wrong heading. #}
 {% set nav = [
  ("dashboard","/","Dashboard","Home","home"),
- ("setup","/setup","Setup wizard","Setup","setup"),("keys","/keys","API Keys + Ping","Keys","connect"),("platforms","/platforms","Platforms (free keys)","Platforms","connect"),("connect","/connect","Connect","Connect","connect"),("vpshost","/vpshost","VPS par host karo (apna server)","VPS","vpshost"),("links","/links","Quick Links (reference)","Links","links"),("guide","/guide","Guide (Hinglish)","Guide","guide"),("workflow","/workflow","Workflow: sabhi frameworks kaise kaam karte hain","Workflow","workflow"),
+ ("setup","/setup","Setup wizard","Setup","setup"),("keys","/keys","API Keys + Ping","Keys","connect"),("platforms","/platforms","Platforms (free keys)","Platforms","connect"),("connect","/connect","Connect","Connect","connect"),("vpshost","/vpshost","VPS par host karo (apna server)","VPS","vpshost"),("links","/links","Quick Links (reference)","Links","links"),("guide","/guide","Guide (Hinglish)","Guide","guide"),("workflow","/workflow","Workflow: sabhi frameworks kaise kaam karte hain","Workflow","workflow"),("mobileapp","/mobileapp","Mobile app (phone par install)","Mobile","system"),
  ("orders","/orders","Orders","Orders","orders"),("approvals","/approvals","Approvals","Approve","approve"),("risk","/risk","Risk check","Risk","risk"),("returns","/returns","Returns","Returns","returns"),("pnl","/pnl","Money (profit & loss)","Money","finance"),("analytics","/analytics","Analytics","Stats","analytics"),
  ("products","/products","Products","Products","products"),("catalog","/catalog","Import products","Import","catalog"),("business","/business","Business switchboard","Biz","strategy"),("pod","/pod","Print-on-demand","POD","strategy"),("podmanager","/podmanager","POD Manager (profit)","PODMgr","strategy"),("ebook","/ebook","Ebook business","Ebook","strategy"),("browser","/browser","Browser agent (Obscura)","Browser","strategy"),
  ("traffic","/traffic","Traffic (blog, social)","Traffic","strategy"),("video","/video","Video scripts (Reels/Shorts)","Video","strategy"),("ads","/ads","Ads draft (no auto-spend)","Ads","strategy"),("programs","/programs","Affiliate programs (30)","Programs","strategy"),("earnings","/earnings","Earnings (kamai)","Earn","finance"),("website","/website","Website (dukaan)","Website","products"),("support","/support","Customer support","Support","alerts"),
