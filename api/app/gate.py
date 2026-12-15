@@ -1,6 +1,6 @@
 """Private gate (v24.45): the whole project lives on ONE Render address.
   public  https://<name>.onrender.com/          the shop (storefront) + the shop API + blog/sitemap/robots
-  private https://<name>.onrender.com/<slug>    opens the admin panel for this browser (signed, HttpOnly, 12 h cookie), then login + 2FA as before
+  private https://<name>.onrender.com/<slug>    opens the admin panel for this browser (signed, HttpOnly, remembered for ADMIN_REMEMBER_DAYS (30) days), then login + 2FA as before
 Everything that is not public answers a plain 404 - exactly like a page that does not exist - until that cookie is present, so a stranger cannot even see
 that a login page exists. The slug is derived from INTERNAL_API_KEY (the local app knows it too), so Render needs no new setting and the slug cannot be guessed.
 Machine endpoints keep their own protection: /internal (X-Internal-Key), /webhooks (signatures), the MCP mount (bearer token)."""
@@ -51,6 +51,7 @@ class PrivateGate:
         self.slug = slug_for(cfg.internal_api_key, cfg.admin_gate)
         self.cookie = cookie_value(cfg.secret_key, self.slug)
         self.secure = cfg.is_prod
+        self.age = int(getattr(cfg, "remember_days", 0) or 0) * 86400 or COOKIE_AGE
 
     async def _send(self, send, status: int, body: bytes = b"", headers: list | None = None):
         h = [(b"content-length", str(len(body)).encode()), (b"x-content-type-options", b"nosniff"), (b"x-robots-tag", b"noindex, nofollow")] + (headers or [])
@@ -72,7 +73,7 @@ class PrivateGate:
         opened = hmac.compare_digest(_cookies(scope).get(COOKIE, ""), self.cookie)
         # 1. the secret link: set the cookie, go to the login page
         if path.rstrip("/") == "/" + self.slug and method in ("GET", "HEAD"):
-            ck = f"{COOKIE}={self.cookie}; Path=/; Max-Age={COOKIE_AGE}; HttpOnly; SameSite=Strict" + ("; Secure" if self.secure else "")
+            ck = f"{COOKIE}={self.cookie}; Path=/; Max-Age={self.age}; HttpOnly; SameSite=Strict" + ("; Secure" if self.secure else "")
             return await self._send(send, 303, b"", [(b"location", b"/login"), (b"set-cookie", ck.encode()), (b"cache-control", b"no-store")])
         # 2. same-origin API for the shop: /api/x -> /x (the Vercel copy of the shop does this with a rewrite)
         if path.startswith("/api/"):

@@ -136,7 +136,7 @@ def create_app(cfg: Config | None = None, runtime: Runtime | None = None) -> Fas
     HinglishMiddleware.default = "en" if cfg.app_env == "test" else "hi"
     app.add_middleware(HinglishMiddleware)  # added first = runs inside the session middleware, so it can read the language choice
     app.add_middleware(SessionMiddleware, secret_key=cfg.secret_key, session_cookie="cd_session",
-                       https_only=cfg.is_prod, same_site="lax", max_age=7 * 24 * 3600)
+                       https_only=cfg.is_prod, same_site="lax", max_age=cfg.remember_days * 24 * 3600)
 
     if cfg.shop_origins.strip():  # only needed if the website calls this server directly instead of through Vercel's /api rewrite
         from fastapi.middleware.cors import CORSMiddleware

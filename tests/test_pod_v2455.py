@@ -219,3 +219,15 @@ def test_mobile_app_pwa(client_factory=None):
 def test_gate_lets_manifest_and_sw_through_without_cookie():
     from app import gate
     assert {"/manifest.webmanifest", "/sw.js"} <= gate.PUBLIC_EXACT
+
+
+def test_remember_days_drive_cookie_and_session_age(monkeypatch):
+    from app.config import Config
+    from app.gate import PrivateGate
+    cfg = Config(app_env="test", database_url="sqlite:///:memory:", secret_key="s" * 32, internal_api_key="k" * 32, admin_username="owner$$x",
+                 admin_password="test-pass-$$&&-9", timezone="UTC")
+    assert cfg.remember_days == 30
+    assert PrivateGate(lambda *a: None, cfg).age == 30 * 86400
+    monkeypatch.setenv("ADMIN_REMEMBER_DAYS", "999")
+    assert Config(app_env="test", database_url="sqlite:///:memory:", secret_key="s" * 32, internal_api_key="k" * 32, admin_username="owner$$x",
+                  admin_password="test-pass-$$&&-9", timezone="UTC").remember_days == 90

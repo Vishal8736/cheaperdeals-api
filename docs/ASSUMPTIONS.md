@@ -666,3 +666,9 @@ Request (Hinglish, verbatim): "Aisa hai hame ak update zip do jise ham jab run k
 - manifest.webmanifest (PNG icons 192/512/maskable, shortcuts Orders/Approvals/Alerts/Products, start_url /?app=1) and /sw.js are PUBLIC on purpose (a browser fetches them without the private cookie; they hold no secret). The service worker never caches admin pages, it only shows an offline message.
 - New page /mobileapp ("Mobile app" in the menu) with an Install button (beforeinstallprompt) and steps. The private admin link is not stored in the app: the 12 h gate cookie still decides.
 - Not tested on a real Android phone (no device here); Chrome's install rules checked only by reading the manifest.
+
+## v24.59 - stay signed in on the phone; no credentials in a shared link
+Request (Hinglish, verbatim): "Esme ak download url bhe show kare jise agar kise ko bhej de to wo apne android phone me waha se download ka ke use kar paye aur usme username aur password dono pahale se he save ho taki login na karna pade keval pahali baar login kare" then "Apne hisab se kar do"
+- Declined on purpose: a downloadable link/app carrying the username and password would hand the whole business (orders, payments, keys, customer data) to anyone who receives it. Credentials stay only in local.env.
+- Built instead: the same "login once" result safely: the private-link cookie and the login session now last ADMIN_REMEMBER_DAYS (default 30, 1-90; was 12 h / 7 days). Chrome's own "Save password" makes login one tap. Trade-off told to him: a lost, unlocked phone stays signed in for that time (2FA / face lock still available).
+- Not built: a read-only public dashboard link (offered; he did not choose it explicitly).
