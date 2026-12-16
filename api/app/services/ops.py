@@ -15,7 +15,7 @@ from ..models import Alert, Connection, FxRate, Market, MarketPrice, Order, Prod
 from . import settings_service as S
 from .agents import event as agent_event
 
-VERSION = "3.3"
+from ..version import VERSION  # v24.60: was a stale "3.3" shown on Guide/Workflow/Mobile pages
 KEEP_BACKUPS = 7
 
 

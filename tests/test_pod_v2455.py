@@ -231,3 +231,9 @@ def test_remember_days_drive_cookie_and_session_age(monkeypatch):
     monkeypatch.setenv("ADMIN_REMEMBER_DAYS", "999")
     assert Config(app_env="test", database_url="sqlite:///:memory:", secret_key="s" * 32, internal_api_key="k" * 32, admin_username="owner$$x",
                   admin_password="test-pass-$$&&-9", timezone="UTC").remember_days == 90
+
+
+def test_ops_version_is_the_app_version():
+    from app.services import ops
+    from app import version
+    assert ops.VERSION == version.VERSION

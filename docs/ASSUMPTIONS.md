@@ -672,3 +672,9 @@ Request (Hinglish, verbatim): "Esme ak download url bhe show kare jise agar kise
 - Declined on purpose: a downloadable link/app carrying the username and password would hand the whole business (orders, payments, keys, customer data) to anyone who receives it. Credentials stay only in local.env.
 - Built instead: the same "login once" result safely: the private-link cookie and the login session now last ADMIN_REMEMBER_DAYS (default 30, 1-90; was 12 h / 7 days). Chrome's own "Save password" makes login one tap. Trade-off told to him: a lost, unlocked phone stays signed in for that time (2FA / face lock still available).
 - Not built: a read-only public dashboard link (offered; he did not choose it explicitly).
+
+## v24.60 - "mobile support nahi kar raha" (details not given)
+Request (Hinglish, verbatim): "Ye mobile ko support nahi kar raha hai esko fix kar do" (sent right after he attached msedge_proxy.exe, a Windows Edge app launcher)
+- Checked in a phone-size browser (390 px, touch): all 32 menu pages have a viewport tag and no sideways scrolling; the Mobile app page renders fine. So the dashboard layout itself supports phones.
+- Most likely cause: msedge_proxy.exe is what Edge on a PC creates when a site is installed there; a .exe cannot run on Android. The phone install is the Chrome one (v24.58).
+- Fixed on the way: Guide/Workflow/Mobile pages showed a stale version "3.3" (services/ops.py had its own constant); now the real version.
