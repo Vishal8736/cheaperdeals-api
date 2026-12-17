@@ -7,6 +7,8 @@
   <p class="muted mt-1 max-w-[72ch]">Agent slogan wale designs banata hai, Printful/Printify ki API se t-shirt, mug, phone case jaise products banwata hai, aur margin theek ho to store par lagata hai. Print aur shipping supplier karta hai.</p>
   <div class="help mt-2" style="display:block">Sach: designs <b>text/typography</b> hote hain (bold lettering, badge, stripes), code se bane, AI photo nahi. Brand, character aur celebrity wale shabd khud hat jaate hain. Supplier ki API ke request/response yaad se likhe hain aur kisi asli account par chale nahi: koi product type na mile to yahan error dikhega.</div>
 </div>
+{% include "partials/_podtabs.html" %}
+{% if view in ("overview","designs") %}
 <div class="grid sm:grid-cols-4 gap-3 mb-5">
   <div class="panel panel-b"><div class="muted text-sm">Designs</div><div class="display text-2xl font-extrabold">{{ n.designs }}</div></div>
   <div class="panel panel-b"><div class="muted text-sm">Supplier par bane</div><div class="display text-2xl font-extrabold">{{ n.created }}</div></div>
@@ -14,7 +16,8 @@
   <div class="panel panel-b"><div class="muted text-sm">Dikkat wale</div><div class="display text-2xl font-extrabold">{{ n.errors }}</div></div>
 </div>
 {% if not conns %}<div class="help mb-5" style="display:block">Koi POD supplier juda nahi. <a class="underline" href="/programs">Programs</a> page par Printful ya Printify jodo (designs ban sakte hain, par supplier par tabhi jaayenge).</div>{% endif %}
-
+{% endif %}
+{% if view == "overview" %}
 <form method="post" action="/pod/make" class="panel panel-b grid gap-3 mb-5">{{ csrf() }}
   <b>Naya design banao</b>
   <div class="grid sm:grid-cols-[1fr_2fr_auto] gap-3 items-end">
@@ -24,6 +27,8 @@
   </div>
 </form>
 
+{% endif %}
+{% if view == "settings" %}
 <form method="post" action="/pod/settings" class="panel panel-b grid gap-3 mb-5">{{ csrf() }}
   <b>POD agent (khud designs banata hai)</b>
   <div class="grid sm:grid-cols-[2fr_1fr_1fr_1fr] gap-3">
@@ -45,7 +50,7 @@
     <div class="grid sm:grid-cols-[auto_2fr_1fr_1fr_1fr] gap-3 mt-2 items-end">
       <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="pod_ai_art" value="1" {{ 'checked' if art.on }}> AI art chalu{% if art.on and not art.key %} <span class="help">(abhi key nahi: OpenAI ya image wale provider ki key yahan ya AI Gateway mein daalo, tab tak apne banaye designs chalte hain)</span>{% endif %}</label>
       <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="pod_motifs" value="1" {{ 'checked' if motifs }}> Kadhai, 3D cartoon, texture + mascot designs ({{ space.forms }} alag shape x {{ space.palettes }} rang = {{ space.designs }} designs)</label>
-      <label class="flex items-center gap-2 text-sm">Har product par kitne rang: <input class="in" type="number" name="pod_colors" min="1" max="3" value="{{ colors }}" style="width:4rem"></label>
+      <label class="flex items-center gap-2 text-sm">Har product par kitne rang: <input class="in" type="number" name="pod_colors" min="1" max="6" value="{{ colors }}" style="width:4rem"></label>
       <div><label class="f" for="ab">Image API address</label><input class="in" id="ab" name="art_base_url" value="{{ art.base }}"></div>
       <div><label class="f" for="am">Model</label><input class="in" id="am" name="art_model" value="{{ art.model }}"></div>
       <div><label class="f" for="ad">Roz max pictures</label><input class="in num" id="ad" name="art_daily" value="{{ art.daily }}"></div>
@@ -61,6 +66,8 @@
   <div><button class="btn btn-accent btn-sm">Save karo</button></div>
 </form>
 
+{% endif %}
+{% if view in ("designs","overview") %}
 <div class="panel mb-5"><div class="panel-h"><h2 class="display text-lg font-bold">Designs</h2>{% if n.errors %}<form method="post" action="/pod/retry">{{ csrf() }}<button class="btn btn-ghost btn-sm">Galti wale dobara try karo</button></form>{% endif %}</div>
   {% if designs %}<div class="panel-b grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
   {% for d in designs %}<div class="border rounded p-3 grid gap-2" style="border-color:#D8DCD5">
@@ -69,4 +76,7 @@
     <ul class="text-xs grid gap-0.5">{% for it in items.get(d.id, []) %}<li><span class="chip chip-{{ 'ok' if it.status == 'listed' else ('bad' if it.status == 'error' else 'warn') }}">{{ it.status|st }}</span> {{ types[it.ptype].label }}{% if it.error %} <span class="muted">{{ it.error }}</span>{% endif %}</li>{% endfor %}</ul>
     <form method="post" action="/pod/publish/{{ d.id }}">{{ csrf() }}<button class="btn btn-ghost btn-sm">Supplier par bhejo</button></form></div>{% endfor %}
   </div>{% else %}<p class="panel-b muted">Abhi koi design nahi. Upar se banao, ya agent khud banayega (POD business ON ho aur supplier jura ho).</p>{% endif %}</div>
+{% endif %}
+{% if view == "listings" %}{% include "partials/_podlistings.html" %}{% endif %}
+{% if view == "care" %}{% include "partials/_podcare.html" %}{% endif %}
 {% endblock %}

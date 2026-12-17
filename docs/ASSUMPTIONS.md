@@ -678,3 +678,17 @@ Request (Hinglish, verbatim): "Ye mobile ko support nahi kar raha hai esko fix k
 - Checked in a phone-size browser (390 px, touch): all 32 menu pages have a viewport tag and no sideways scrolling; the Mobile app page renders fine. So the dashboard layout itself supports phones.
 - Most likely cause: msedge_proxy.exe is what Edge on a PC creates when a site is installed there; a .exe cannot run on Android. The phone install is the Chrome one (v24.58).
 - Fixed on the way: Guide/Workflow/Mobile pages showed a stale version "3.3" (services/ops.py had its own constant); now the real version.
+
+## v24.61 - same design repeated on T-shirt / phone cover; colour + size chooser
+Request (Hinglish, verbatim): "Hamare pod framework sahi se kaam nahi kar raha hai ye ak he tshirt par ak he designs bana kar post kar raha hai baar baar aur ak he mobile cover par ak he designs bana kar baar baar post kar raha hai esko fix kar do aisa karo ki ak tshirt me multiple designs aur colors ko choose karne ka option ho yahi rule har products par apply ho"
+- Cause 1 (seen in the 14 Dec diagnostics): the supplier sends every colour x size as its own product ("Plant Parent - T-shirt / Olive Triblend / XS", "/ XL" ...) and the shop listed each as a separate card, so one design showed 12+ times. Now ONE card per design (one supplier product) with a colour and size chooser (phone case: finish + phone model; mug: style + size); each variant keeps its own id/price/stock for the cart, old carts still work. Applies to every POD type (grouping is by supplier product). Non-POD products are untouched.
+- Cause 2: lettering looks were chosen by n % 4 and n*5 % 6 on the global design count, so each product type cycled a few looks. Now a (style, colours) look not yet used on THAT product type is chosen first (24 lettering looks per type before any repeats), and the motif/art "used" set is per type too. Honest limit: 24 lettering looks + the motif/3D families are finite; the text (slogan) is always new.
+- Colours per listing: default 4 (was 2), up to 6 (was 3), POD page field. Only affects new listings; old ones keep their colours. Printful/Printify print ONE design per product, so "many designs on one T-shirt" means many listings, each with its own colours.
+- Needs a Vercel redeploy of the storefront (Start does it) for the chooser to show.
+
+## v24.62 - POD relist + framework-wise menu
+Request (verbatim): "Abb es project me ye sab bhe add karo jo bhe pahale listed hai products unko remove kar ke fir se listing kare aur sabhi frameworks hai es project me un sabhi ke ui pages section ko structure wise orgnize kar do pod ke section me pod ke sabhi sub sections ho aise" / "Apne hisab se continue karo pura".
+- Assumption: relist applies to POD products only (dropship/affiliate untouched). Rows with an order line or manual_override are never removed. Backup first (SQLite copy, else gzip JSON). 40 items per press.
+- Menu: sections per framework (Store, Affiliate, Dropship, POD, Ebook); POD has sub-pages /pod, /pod/designs, /pod/listings, /pod/settings, /pod/care, /podmanager with one tab bar. Old URLs unchanged; /pod settings form moved to /pod/settings.
+
+- v24.62b: "Jo baki hai complete kar do" -> dropship equivalent: /products button "Dropship dobara list karo" re-reads supplier stock/price and re-publishes 20 oldest-synced products per press, deletes nothing (CJ rate limit; no stored source item to rebuild from). Affiliate/ebook have nothing to relist.

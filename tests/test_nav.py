@@ -32,7 +32,7 @@ def _turn_on_every_business(client) -> None:
 def test_nav_is_grouped_into_clear_sections(client):
     login(client)
     nav = _nav_html(client.get("/").text)
-    for header in ("Get Started", "Orders and Money", "Products and Business", "Marketing and Growth", "AI and Automation"):
+    for header in ("Get Started", "Orders and Money", "Store (sabhi frameworks)", "Print-on-demand framework", "Dropship framework", "Affiliate framework", "Marketing and Growth", "AI and Automation"):
         assert header in nav
     # the old group headers no longer sit (wrongly) over this long, unrelated mix of pages
     assert ">Catalog<" not in nav and ">Operate<" not in nav
@@ -89,7 +89,7 @@ def test_status_word_filter_covers_all_known_statuses_and_falls_back_sensibly(cl
 
 
 def test_new_status_words_and_nav_headers_are_in_the_hinglish_dictionary():
-    for phrase in ("Get Started", "Orders and Money", "Products and Business", "Marketing and Growth", "AI and Automation",
+    for phrase in ("Get Started", "Orders and Money", "Store (sabhi frameworks)", "Print-on-demand framework", "Dropship framework", "Affiliate framework", "Marketing and Growth", "AI and Automation",
                    "Error", "Draft", "Published", "Refunded", "Sent", "Closed", "Answered", "Created", "Listed",
                    "Queued", "Running", "Needs a human", "Approved", "Declined", "Paid", "Hidden", "Waiting for reply",
                    "Good opportunity", "Check price", "Check rate", "Price too old", "Not profitable", "No data",

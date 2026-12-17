@@ -367,6 +367,14 @@ def products_sync(request: Request, db: Session = Depends(get_db), rt=Depends(ge
     return back("/products")
 
 
+@router.post("/products/relist-dropship", dependencies=[Depends(verify_csrf)])
+def products_relist_dropship(request: Request, db: Session = Depends(get_db), rt=Depends(get_rt)):
+    from ..services import pod_relist
+    r = pod_relist.refresh_dropship(db, rt)
+    flash(request, "ok" if not r["bad"] else "warn", f"Dropship products dobara list/refresh: {r['ok']} theek, {r['bad']} nahi hue (supplier stock/margin). Baaki ke liye dobara dabao.")
+    return back("/products")
+
+
 @router.post("/products/{pid}", dependencies=[Depends(verify_csrf)])
 def product_update(pid: int, request: Request, supplier_vid: str = Form(""), selling_price: str = Form("0"),
                    min_margin_pct: str = Form(""), manual_override: Optional[str] = Form(None), active: Optional[str] = Form(None),

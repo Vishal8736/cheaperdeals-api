@@ -1,0 +1,5 @@
+<div class="panel mb-5"><div class="panel-h"><h2 class="display text-lg font-bold">POD Care (har 6 ghante khud chalta hai)</h2></div>
+ <div class="panel-b grid gap-2 text-sm">
+ {% if care %}{% for k,v in care.items() %}<div><span class="muted">{{ k }}:</span> <b>{{ v }}</b></div>{% endfor %}{% else %}<p class="muted">Abhi tak koi care report nahi. Pehli run ke baad yahan dikhega.</p>{% endif %}
+ <p class="muted max-w-[72ch]">Care: dead products chhupana, draft dobara list karna, purane stock-sync alerts band karna, order wale items ka dhyaan. Poora profit/margin ka hisaab <a class="underline" href="/podmanager">Manager</a> tab me.</p>
+ </div></div>

@@ -199,6 +199,15 @@ def make_design(db: Session, niche: str, text: str, source: str = "builtin", sty
     if not safe_text(text):
         raise ValueError("Ye text design ke liye surakshit nahi hai (brand/character/celebrity naam ya galat akshar).")
     n = db.query(Design).count()
+    seen = _looks_on(db, ptype) if ptype else set()
+    if (style not in STYLES or palette not in PALETTES) and ptype:
+        # v24.61: a look (lettering style + colours) not yet used on THIS product; the old n % 4 / n*5 % 6 rule cycled a handful of looks per product
+        combos = [(s, c) for s in STYLES for c in PALETTES]
+        k = n % len(combos)
+        combos = combos[k:] + combos[:k]
+        fresh = next((x for x in combos if x not in seen), combos[0])
+        style = style if style in STYLES else fresh[0]
+        palette = palette if palette in PALETTES else fresh[1]
     style = style if style in STYLES else STYLES[n % len(STYLES)]
     pal = palette if palette in PALETTES else list(PALETTES)[(n * 5 + len(text)) % len(PALETTES)]
     png = None
@@ -217,6 +226,14 @@ def make_design(db: Session, niche: str, text: str, source: str = "builtin", sty
     db.add(d)
     db.flush()
     return d
+
+
+def _looks_on(db: Session, ptype: Optional[str]) -> set:
+    """(style, palette) of every design already made for this product type."""
+    from ..models import PodItem
+    if not ptype:
+        return set()
+    return {(r[0], r[1]) for r in db.query(Design.style, Design.palette).join(PodItem, PodItem.design_id == Design.id).filter(PodItem.ptype == ptype).distinct().all()}
 
 
 def png_of(d: Design) -> bytes:
@@ -244,6 +261,8 @@ def _motif(db: Session, niche: str, n: int, ptype: Optional[str] = None):
     if fam is None and (n % 4 == 3 if ptype else n % 3 != 2):  # one in three is a motif (v24.51); a design made for one chosen product (v24.52) is a motif 3 times in 4
         return None
     used = {(r[0], r[1]) for r in db.query(Design.style, Design.palette).filter(Design.source == "motif").all()}
+    if ptype:
+        used |= _looks_on(db, ptype)  # v24.61: a design is "used up" per product type too
     got = PA.pick(used, n, fam, ptype)
     if not got:
         return None

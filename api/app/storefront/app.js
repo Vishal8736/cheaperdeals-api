@@ -47,10 +47,16 @@
   const conv = (usd) => r2(Number(usd) * rate());            // same rule as the server: convert each unit, then multiply
   const money = (n, c = cur) => sym(c) + Number(n).toFixed(2);
   const price = (p) => conv(p.price_usd);
-  const byId = (id) => products.find((p) => p.id === id);
+  // v24.61: a design with colours/sizes arrives as ONE product with `variants`; every variant keeps its own id/price/stock for the cart.
+  const vmap = new Map();
+  const vlabel = (v) => [v.a, v.b].filter(Boolean).join(" / ");
+  function indexVariants() { vmap.clear(); for (const p of products) for (const v of p.variants || []) vmap.set(v.id, { ...p, variants: undefined, id: v.id, title: p.title + " (" + vlabel(v) + ")", price_usd: v.price_usd, stock: v.stock }); }
+  const byId = (id) => vmap.get(id) || products.find((p) => p.id === id);
   // Partner products (affiliate): no cart, a link to the merchant through our tracked /shop/go address. The link is marked sponsored for search engines.
   const buy = (p, cls) => `<a href="${esc(API + p.go)}" target="_blank" rel="sponsored nofollow noopener" class="${cls}">Buy at ${esc(p.merchant)} <span class="material-symbols-outlined text-base align-middle">open_in_new</span></a>`;
-  const addBtn = (p, aria) => p.affiliate
+  const addBtn = (p, aria) => (p.variants && p.variants.length > 1)
+    ? `<button data-open="${p.id}" class="h-10 px-3 rounded-lg bg-surface-container-low hover:bg-secondary hover:text-white font-label-md text-label-md transition-colors" aria-label="Choose options for ${esc(p.title)}">Choose</button>`
+    : p.affiliate
     ? buy(p, "h-10 px-3 rounded-lg bg-secondary text-white font-label-md text-label-md inline-flex items-center")
     : `<button data-add="${p.id}" class="w-10 h-10 rounded-lg bg-surface-container-low hover:bg-secondary hover:text-white flex items-center justify-center transition-colors" aria-label="${aria}"><span class="material-symbols-outlined text-lg">add_shopping_cart</span></button>`;
   const stars = (n) => "★★★★★☆☆☆☆☆".slice(5 - Math.round(n), 10 - Math.round(n));
@@ -107,7 +113,7 @@
       <button data-open="${p.id}" class="block text-left">${img(p, "w-full aspect-square object-cover")}</button>
       <div class="p-space-md flex flex-col gap-1 flex-1"><span class="font-badge-micro text-badge-micro text-secondary uppercase tracking-wider truncate">${esc(p.category || "Deal")}</span>
         <h3 class="font-label-md text-label-md font-semibold line-clamp-2 min-h-[36px]">${esc(p.title)}</h3>${p.reviews ? `<div class="font-body-sm text-body-sm text-on-surface-variant"><span class="text-amber-500">${stars(p.rating)}</span> ${p.rating} (${p.reviews})</div>` : ""}
-        <div class="mt-auto flex items-center justify-between pt-1"><span class="font-price-md text-price-md">${money(price(p))}</span>
+        <div class="mt-auto flex items-center justify-between pt-1"><span class="font-price-md text-price-md">${p.variants ? "From " : ""}${money(price(p))}</span>
         ${addBtn(p, "Add " + esc(p.title) + " to cart")}</div></div></article>`;
   }
   function renderShop() {
@@ -147,14 +153,26 @@
   const closeBtn = '<button data-close class="material-symbols-outlined float-right" aria-label="Close">close</button>';
   const field = (n, l, extra = "") => `<label class="block"><span class="font-label-md text-label-md">${l}</span><input name="${n}" required ${extra} class="mt-1 w-full h-10 px-3 rounded-lg bg-surface-container-low focus:outline-none focus:ring-2 focus:ring-secondary"></label>`;
 
-  function product(id) {
-    const p = byId(id); if (!p) return;
+  function chooser(g, a, b) {
+    const vs = g.variants, colours = [...new Set(vs.map((v) => v.a))];
+    a = colours.includes(a) ? a : colours[0];
+    const sizes = vs.filter((v) => v.a === a); const cur2 = sizes.find((v) => v.b === b) || sizes.find((v) => v.stock > 0) || sizes[0];
+    const chip = (on, attrs, txt, dis) => `<button ${attrs} class="px-3 h-9 rounded-full border ${on ? "bg-primary-container text-white border-transparent" : "border-outline-variant bg-white"} ${dis ? "opacity-40" : ""} font-label-md text-label-md">${esc(txt)}</button>`;
+    const html = `<div class="grid gap-2"><div><span class="font-label-md text-label-md">${esc(g.opt_names[0])}: <b>${esc(a)}</b></span><div class="flex flex-wrap gap-2 mt-1">${colours.map((c) => chip(c === a, `data-pid="${g.id}" data-va="${esc(c)}"`, c)).join("")}</div></div>
+      ${g.opt_names[1] ? `<div><span class="font-label-md text-label-md">${esc(g.opt_names[1])}: <b>${esc(cur2.b)}</b></span><div class="flex flex-wrap gap-2 mt-1">${sizes.map((v) => chip(v.id === cur2.id, `data-pid="${g.id}" data-va="${esc(a)}" data-vb="${esc(v.b)}"`, v.b, v.stock <= 0)).join("")}</div></div>` : ""}</div>`;
+    return { html, v: cur2 };
+  }
+  function product(id, a, b) {
+    const g = products.find((x) => x.id === id);
+    const ch = g && g.variants ? chooser(g, a, b) : null;
+    const p = ch ? { ...g, ...vmap.get(ch.v.id), title: g.title } : byId(id); if (!p) return;
     openModal(`${closeBtn}<div class="grid gap-space-md">${img(p, "w-full max-h-80 object-contain rounded-lg")}<span class="font-badge-micro text-badge-micro text-secondary uppercase">${esc(p.category)}</span>
       <h3 class="font-headline-md text-headline-md">${esc(p.title)}</h3><p class="text-on-surface-variant whitespace-pre-line">${esc(p.description)}</p>
       ${p.affiliate ? `<div class="flex items-center justify-between"><span class="font-price-xl text-price-xl">${money(price(p))}</span><span class="font-body-sm text-body-sm text-on-surface-variant">sold by ${esc(p.merchant)}</span></div>
       ${buy(p, "h-12 bg-secondary hover:bg-on-secondary-container text-white rounded-lg font-label-md text-label-md inline-flex items-center justify-center")}
       <p class="font-body-sm text-body-sm text-on-surface-variant">Partner link: we may earn a commission if you buy, at no extra cost to you. Price and availability are set by ${esc(p.merchant)} and can change.</p>`
       : `<div class="flex items-center justify-between"><span class="font-price-xl text-price-xl">${money(price(p))}</span><span class="font-body-sm text-body-sm text-on-surface-variant">${p.stock} in stock</span></div>
+      ${ch ? ch.html : ""}
       <button data-add="${p.id}" data-then="cart" class="h-12 bg-secondary hover:bg-on-secondary-container text-white rounded-lg font-label-md text-label-md">Add to cart</button>`}
       <div id="revs" class="border-t border-outline-variant pt-space-md"><div class="skeleton h-10 rounded-lg"></div></div></div>`);
     api(`/shop/reviews/${p.id}`, {}, 20000).then((r) => {
@@ -279,12 +297,13 @@
 
   document.addEventListener("click", (e) => {
     const cp = e.target.closest("[data-copy]"); if (cp) { navigator.clipboard && navigator.clipboard.writeText(cp.dataset.copy).then(() => toast("Copied")); return; }
-    const t = e.target.closest("[data-review],[data-help],[data-add],[data-open],[data-cat],[data-inc],[data-dec],[data-rm],[data-close]"); if (!t) return;
+    const t = e.target.closest("[data-review],[data-help],[data-add],[data-open],[data-va],[data-cat],[data-inc],[data-dec],[data-rm],[data-close]"); if (!t) return;
     const d = t.dataset;
     if (d.review) reviewForm(+d.review);
     else if ("help" in d) help({ order: d.help });
     else if (d.add) { add(+d.add); if (d.then === "cart") openCart(); }
     else if (d.open) product(+d.open);
+    else if ("va" in d) product(+d.pid, d.va, d.vb || "");
     else if (d.cat) { cat = d.cat; renderShop(); }
     else if (d.inc) add(+d.inc, 1); else if (d.dec) add(+d.dec, -1);
     else if (d.rm) { cart = cart.filter((l) => l.id !== +d.rm); renderCart(); }
@@ -306,7 +325,7 @@
     applyLang(savedLang);
     renderHead();
     try { products = (await api("/shop/products" + Q, {}, 20000)).products; } catch { $("#grid").innerHTML = ""; $("#empty").hidden = false; $("#empty").textContent = "Could not load products. Please refresh."; }
-    renderShop(); renderCart();
+    indexVariants(); renderShop(); renderCart();
     const m = location.hash.match(/^#track=(.+)$/); if (m) track(decodeURIComponent(m[1]));
     const tk = location.hash.match(/^#ticket=(.+)$/); if (tk) ticket(decodeURIComponent(tk[1]));
   }

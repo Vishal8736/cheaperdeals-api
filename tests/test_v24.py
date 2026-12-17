@@ -581,7 +581,7 @@ def test_pod_config_defaults_to_every_built_in_niche_when_blank(client):
     with client.app.state.database.SessionLocal() as db:
         assert S.get(db, "pod_niches") == ""  # explicitly saved blank, not left unset
         assert D.config(db)["niches"] == sorted(D.NICHES)  # still every niche, not just "positive"
-    html = client.get("/pod").text
+    html = client.get("/pod/settings").text
     assert 'id="ns" name="niches" value=""' in html  # the box itself stays empty - doesn't silently auto-fill with all 10 names
 
 

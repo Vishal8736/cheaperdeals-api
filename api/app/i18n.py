@@ -178,7 +178,7 @@ HI = {
     'Nothing to report yet.': 'Abhi batane layak kuch nahi.',
     'Pehle Setup wizard': 'Pehle Setup wizard',
     # v24.9: menu section headers (UI reorganised into clear groups so the long menu is easier to scan)
-    'Get Started': 'Shuru Karo', 'Orders and Money': 'Orders aur Paisa', 'Products and Business': 'Products aur Business',
+    'Get Started': 'Shuru Karo', 'Orders and Money': 'Orders aur Paisa', 'Products and Business': 'Products aur Business', 'Store (sabhi frameworks)': 'Store (sabhi frameworks)', 'Print-on-demand framework': 'Print-on-demand framework', 'Dropship framework': 'Dropship framework', 'Affiliate framework': 'Affiliate framework', 'Ebook framework': 'Ebook framework',
     'Marketing and Growth': 'Marketing aur Growth', 'AI and Automation': 'AI aur Automation',
     # v24.9: generic status words shared across the earnings/pod/ebook/browser/traffic/support/website pages - these
     # used to print the raw internal word (e.g. "paid", "done", "needs_human") straight into a chip, untranslated.

@@ -10,6 +10,7 @@
     <a class="btn btn-ghost btn-sm" href="/products/export.csv">Export CSV</a>
     <form method="post" action="/products/import-csv" enctype="multipart/form-data" class="flex gap-1">{{ csrf() }}<label class="sr-only" for="csvf">CSV file</label><input id="csvf" type="file" name="file" accept=".csv" required class="text-xs" style="max-width:9rem"><span class="help" style="display:block">CSV file jisme products ho. Columns ka template upar diya hai.</span><button class="btn btn-ghost btn-sm">Import CSV</button></form>
     <form method="post" action="/products/sync">{{ csrf() }}<button class="btn btn-ghost btn-sm">Sync stock and prices now</button></form>
+    <form method="post" action="/products/relist-dropship" onsubmit="return confirm('Dropship products ka supplier stock/price dobara padh kar dobara list karu? (20 products ek baar me, kuch hatega nahi)')">{{ csrf() }}<button class="btn btn-ghost btn-sm">Dropship dobara list karo</button></form>
     {% if dev_tools %}<form method="post" action="/dev/seed">{{ csrf() }}<button class="btn btn-ghost btn-sm">Add demo products</button></form>{% endif %}
   </div>
 </div>

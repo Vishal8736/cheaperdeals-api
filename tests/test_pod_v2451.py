@@ -137,7 +137,7 @@ def test_publish_sends_each_product_its_own_print_file(db):
         ad = _Adapter()
         PP.publish_item(db, _RT(ad), cfg, d, conn, "mug")
         kw = ad.calls[0]
-        assert kw["n_colors"] == 2
+        assert kw["n_colors"] == 4
         if ctype == "pod_printful":
             assert kw["design_url"] == f"https://x.example/shop/design/{d.token}.png?p=mug"
         else:

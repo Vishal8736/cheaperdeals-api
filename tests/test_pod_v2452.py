@@ -161,9 +161,9 @@ def test_pod_page_saves_shipping(tmp_path):
     with TestClient(app) as c:
         r = c.post("/login", data={"username": "owner$$x", "password": "test-pass-$$&&-9"}, follow_redirects=False)
         assert r.status_code in (302, 303)
-        html = c.get("/pod").text
+        html = c.get("/pod/settings").text
         assert "ship_mug" in html and "pod_ship_mode" in html
         tok = html.split('name="csrf_token" value="')[1].split('"')[0] if 'name="csrf_token" value="' in html else ""
         r = c.post("/pod/settings", data={"csrf_token": tok, "ship_mug": "8.25", "pod_ship_mode": "free", "types": ["mug"]}, follow_redirects=False)
         assert r.status_code in (302, 303)
-        assert "8.25" in c.get("/pod").text
+        assert "8.25" in c.get("/pod/settings").text

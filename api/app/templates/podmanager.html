@@ -2,6 +2,7 @@
 {% from "partials/_macros.html" import csrf with context %}
 {% block title %}POD Manager - AIO Autonomous Business Framework{% endblock %}
 {% block content %}
+{% set podtab = "manager" %}{% include "partials/_podtabs.html" %}
 <div class="mb-5">
   <h1 class="display text-3xl font-extrabold">POD Manager</h1>
   <p class="muted mt-1 max-w-[72ch]">Print-on-demand ka manager: har product ka margin aur profit, kya bik raha hai, kya fail hua, aur shipping. Kam margin wali keemat ye khud badhata hai (kabhi ghatata nahi, haath se lagayi keemat ko nahi chhuta). Har ghante chalta hai.</p>

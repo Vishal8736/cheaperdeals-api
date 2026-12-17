@@ -355,7 +355,7 @@ def test_pod_settings_save_art_key_sealed(client):
         c = art.config(db)
         assert c["on"] and c["key"] and c["base"] == "https://img.example.com" and c["daily"] == 2
         assert "sk-secret" not in S.get(db, "art_api_key")
-    html = client.get("/pod").text
+    html = client.get("/pod/settings").text
     assert "sk-secret" not in html and "AI art" in html
 
 

@@ -1,0 +1,15 @@
+{% from "partials/_macros.html" import csrf with context %}
+<div class="panel mb-5"><div class="panel-h"><h2 class="display text-lg font-bold">Store par POD products</h2></div>
+ <div class="panel-b grid gap-3">
+  <div class="grid sm:grid-cols-4 gap-3">
+   <div><div class="muted text-sm">Store par live</div><div class="display text-2xl font-extrabold">{{ ls.listed }}</div></div>
+   <div><div class="muted text-sm">Draft</div><div class="display text-2xl font-extrabold">{{ ls.draft }}</div></div>
+   <div><div class="muted text-sm">Dobara list ho sakte</div><div class="display text-2xl font-extrabold">{{ ls.removable }}</div></div>
+   <div><div class="muted text-sm">Order wale (rahenge)</div><div class="display text-2xl font-extrabold">{{ ls.kept_orders }}</div></div>
+  </div>
+  <p class="muted text-sm max-w-[72ch]">"Dobara list karo": pehle backup banta hai, phir purane POD products (jin par order nahi hai aur jo manual nahi hain) hatakar supplier ke bane items se naye sire se list hote hain. Ek baar me {{ ls.limit }} items (supplier rate limit); baaki ke liye dobara dabao. Order history aur manual products ko haath nahi lagta.</p>
+  <form method="post" action="/pod/relist" onsubmit="return confirm('Purane POD products hata kar dobara list karu? Backup pehle banega.')">{{ csrf() }}<button class="btn btn-accent btn-sm" {% if not ls.removable %}disabled{% endif %}>Dobara list karo</button></form>
+ </div></div>
+<div class="panel mb-5"><div class="panel-h"><h2 class="display text-lg font-bold">Products (sabse naye 40)</h2></div>
+ {% if ls.rows %}<div class="panel-b overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left muted"><th>Title</th><th>Type</th><th>Status</th><th>Price</th></tr></thead><tbody>
+ {% for p in ls.rows %}<tr><td>{{ p.title[:70] }}</td><td>{{ p.category }}</td><td><span class="chip chip-{{ 'ok' if p.listing_status == 'listed' else 'warn' }}">{{ p.listing_status }}</span></td><td>{{ p.selling_price }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="panel-b muted">Abhi koi POD product nahi.</p>{% endif %}</div>

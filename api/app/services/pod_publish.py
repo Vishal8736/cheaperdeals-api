@@ -82,9 +82,9 @@ def mockup_url(cfg, design: Design, ptype: str) -> str:
 
 def n_colors(db: Session) -> int:
     try:
-        return max(1, min(3, int(S.get(db, "pod_colors", "") or 2)))
+        return max(1, min(6, int(S.get(db, "pod_colors", "") or 4)))  # v24.61: up to 6 colours per listing (default 4), the shop shows them as a chooser
     except ValueError:
-        return 2
+        return 4
 
 
 def publish_item(db: Session, rt, cfg, design: Design, conn: Connection, ptype: str) -> PodItem:

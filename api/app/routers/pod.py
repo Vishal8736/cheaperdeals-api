@@ -21,14 +21,68 @@ router = APIRouter(dependencies=[Depends(require_login)])
 log = logging.getLogger("cheapedeal.pod")
 
 
+def _listings(db: Session) -> dict:
+    from ..models import Product
+    from ..services import pod_relist
+    can, ko, km = pod_relist.removable(db)
+    q = db.query(Product).filter(Product.kind == "pod")
+    return {"listed": q.filter(Product.listing_status == "listed").count(), "draft": q.filter(Product.listing_status != "listed").count(), "removable": len(can),
+            "kept_orders": ko, "kept_manual": km, "limit": 40, "rows": q.order_by(Product.id.desc()).limit(40).all()}
+
+
 @router.get("/pod", response_class=HTMLResponse)
 def pod_page(request: Request, db: Session = Depends(get_db)):
+    return _pod_view(request, db, "overview")
+
+
+@router.get("/pod/designs", response_class=HTMLResponse)
+def pod_designs_page(request: Request, db: Session = Depends(get_db)):
+    return _pod_view(request, db, "designs")
+
+
+@router.get("/pod/settings", response_class=HTMLResponse)
+def pod_settings_page(request: Request, db: Session = Depends(get_db)):
+    return _pod_view(request, db, "settings")
+
+
+@router.get("/pod/listings", response_class=HTMLResponse)
+def pod_listings_page(request: Request, db: Session = Depends(get_db)):
+    return _pod_view(request, db, "listings")
+
+
+@router.get("/pod/care", response_class=HTMLResponse)
+def pod_care_page(request: Request, db: Session = Depends(get_db)):
+    return _pod_view(request, db, "care")
+
+
+@router.post("/pod/relist", dependencies=[Depends(verify_csrf)])
+def pod_relist_now(request: Request, background: BackgroundTasks, db: Session = Depends(get_db)):
+    from ..services import pod_relist
+    if not pod_agent.connections(db):
+        flash(request, "warn", "Pehle Printful/Printify jodo.")
+        return back("/pod/listings")
+    try:
+        name = pod_relist.backup(request.app.state.rt.cfg, db)
+    except Exception as e:
+        flash(request, "bad", f"Backup nahi bana ({str(e)[:80]}), isliye kuch hataya nahi.")
+        return back("/pod/listings")
+    _bg(request, background, lambda s, rt, cfg: pod_relist.run(s, rt, cfg))
+    flash(request, "ok", f"Backup ban gaya ({name or 'is database par file backup nahi, Render DB ka apna backup rakho'}). Dobara listing chal rahi hai, kuch minute baad refresh karo.")
+    return back("/pod/listings")
+
+
+def _pod_view(request: Request, db: Session, view: str):
     designs = db.query(Design).order_by(Design.id.desc()).limit(24).all()
     items: dict[int, list[PodItem]] = {}
     for it in db.query(PodItem).filter(PodItem.design_id.in_([d.id for d in designs] or [0])).order_by(PodItem.id).all():
         items.setdefault(it.design_id, []).append(it)
     trend_cfg = {"on": S.get_bool(db, "pod_trend_on"), "region": S.get(db, "youtube_trend_region", "IN"), "key": bool(C.read_secret(db, "youtube_api_key"))}
-    return page(request, db, "pod.html", cfg=D.config(db), types=PP.PRODUCT_TYPES, designs=designs, items=items, conns=pod_agent.connections(db), n=PP.counts(db),
+    import json as _j
+    try:
+        care = _j.loads(S.get(db, "pod_care_report", "") or "{}")
+    except Exception:
+        care = {}
+    return page(request, db, "pod.html", view=view, podtab=view, care=care, ls=(_listings(db) if view == "listings" else {}), cfg=D.config(db), types=PP.PRODUCT_TYPES, designs=designs, items=items, conns=pod_agent.connections(db), n=PP.counts(db),
                 niches=sorted(D.NICHES), niches_raw=S.get(db, "pod_niches", ""), art=_art.config(db), trend=trend_cfg,
                 prices={k: S.get(db, f"pod_price_{k}", v["price"]) for k, v in PP.PRODUCT_TYPES.items()}, space=pod_art.space(), ship={k: str(PP.ship_estimate(db, k)) for k in PP.PRODUCT_TYPES}, ship_mode=PP.ship_mode(db), motifs=S.get(db, "pod_motifs", "") not in ("0", "false"), colors=PP.n_colors(db))
 
@@ -62,7 +116,7 @@ async def pod_settings(request: Request, db: Session = Depends(get_db)):
     S.set_value(db, "pod_ai_art", "1" if f.get("pod_ai_art") else "0")
     S.set_value(db, "pod_motifs", "1" if f.get("pod_motifs") else "0")
     try:
-        S.set_value(db, "pod_colors", str(max(1, min(3, int(str(f.get("pod_colors", 2)) or 2)))))
+        S.set_value(db, "pod_colors", str(max(1, min(6, int(str(f.get("pod_colors", 4)) or 4)))))
     except ValueError:
         pass
     for k, lo, hi in (("art_daily", 1, 30),):
@@ -94,7 +148,7 @@ async def pod_settings(request: Request, db: Session = Depends(get_db)):
             pass
     db.commit()
     flash(request, "ok", "POD settings save ho gayi.")
-    return back("/pod")
+    return back("/pod/settings")
 
 
 def _bg(request: Request, background: BackgroundTasks, fn) -> None:

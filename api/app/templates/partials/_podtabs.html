@@ -1,0 +1,6 @@
+{# v24.62: POD sub-sections - one tab bar on every POD page #}
+{% set podtab = podtab|default(view|default("")) %}
+<nav class="flex flex-wrap gap-2 mb-5" aria-label="POD sections">
+{% for key,href,label in (("overview","/pod","Overview"),("designs","/pod/designs","Designs"),("listings","/pod/listings","Listings"),("settings","/pod/settings","Settings"),("care","/pod/care","Care (auto-fix)"),("manager","/podmanager","Manager (profit)")) %}<a class="btn btn-sm {{ 'btn-accent' if key == podtab }}" href="{{ href }}">{{ label }}</a>{% endfor %}
+<a class="btn btn-sm btn-ghost" href="/connect">Supplier connections</a>
+</nav>

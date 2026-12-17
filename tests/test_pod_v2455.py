@@ -237,3 +237,124 @@ def test_ops_version_is_the_app_version():
     from app.services import ops
     from app import version
     assert ops.VERSION == version.VERSION
+
+
+def test_variants_are_grouped_into_one_card(db):
+    from app.services import shop
+    rows = []
+    for i, (col, size) in enumerate([("Olive", "XL"), ("Olive", "S"), ("Mustard", "S"), ("Mustard", "M")]):
+        p = Product(store_product_id=f"g{i}", sku=f"g{i}", title=f"Plant Parent - T-shirt - Plant Parent - T-shirt / {col} / {size}", supplier_vid=str(i),
+                    supplier_price=Decimal("9"), selling_price=Decimal("20") + i, kind="pod", supplier_connection_id=5, supplier_product_id="777", stock=999,
+                    category="T-shirt (cotton)", listing_status="listed")
+        db.add(p)
+        db.flush()
+        rows.append((p, shop._item(p)))
+    lone = Product(store_product_id="l1", sku="l1", title="Garden Mug", supplier_vid="x", supplier_price=Decimal("5"), selling_price=Decimal("12"), kind="dropship", stock=3)
+    db.add(lone)
+    db.flush()
+    rows.append((lone, shop._item(lone)))
+    out = shop.group_variants(rows, db)
+    assert len(out) == 2
+    g = out[0]
+    assert g["title"] == "Plant Parent - T-shirt" and len(g["variants"]) == 4 and g["price_usd"] == "20.00"
+    assert [v["a"] for v in g["variants"]] == ["Olive", "Olive", "Mustard", "Mustard"] and [v["b"] for v in g["variants"][:2]] == ["S", "XL"]
+    assert g["opt_names"] and "variants" not in out[1]
+
+
+def test_each_product_type_gets_unused_looks(db):
+    from app.models import Design, PodItem
+    from app.services import pod_designer as D
+    seen = set()
+    for i in range(24):
+        d = D.make_design(db, "gaming", f"Slogan number {i} here", "builtin", art=False, ptype="tshirt")
+        db.add(PodItem(design_id=d.id, connection_id=1, ptype="tshirt", status="created", title="t"))
+        db.flush()
+        seen.add((d.style, d.palette))
+    assert len(seen) == 24  # every look once before any repeat
+    d = D.make_design(db, "gaming", "Totally different words", "builtin", art=False, ptype="mug")
+    assert (d.style, d.palette) is not None
+
+
+def test_colour_setting_range(db):
+    from app.services import pod_publish as PP
+    assert PP.n_colors(db) == 4
+
+
+def test_storefront_script_has_chooser():
+    src = (Path(__file__).resolve().parent.parent / "api" / "app" / "storefront" / "app.js").read_text()
+    assert "indexVariants" in src and "data-va" in src and "opt_names" in src
+
+
+# ---- v24.62: POD relist + sub-sections + framework-wise menu ----
+def test_relist_removes_only_safe_rows_and_relists(db, monkeypatch):
+    from app.models import Connection, Design, OrderItem, Order, PodItem, ProductListing
+    from app.services import pod_publish as PP, pod_relist
+    conn = Connection(kind="supplier", type="printful", name="pf")
+    db.add(conn); db.flush()
+    des = Design(token="t1", text="Plant Parent", niche="plants", style="bold", png=b"x")
+    db.add(des); db.flush()
+    it = PodItem(design_id=des.id, connection_id=conn.id, ptype="tshirt", status="listed", provider_ref="REF1", title="Plant Parent")
+    it2 = PodItem(design_id=des.id, connection_id=conn.id, ptype="mug", status="listed", provider_ref="REF2", title="Mug")
+    db.add_all([it, it2]); db.flush()
+    old = _prod(db, sku="a", supplier_connection_id=conn.id, supplier_product_id="REF1-v1", supplier_vid="a1", listing_status="listed")
+    manual = _prod(db, sku="m", supplier_connection_id=conn.id, supplier_product_id="REF1-v2", supplier_vid="a2", manual_override=True)
+    ordered = _prod(db, sku="o", supplier_connection_id=conn.id, supplier_product_id="REF2-v1", supplier_vid="a3", listing_status="listed")
+    o = Order(store_order_id="s1", customer_email="a@b.c")
+    db.add(o); db.flush()
+    db.add(OrderItem(order_id=o.id, product_id=ordered.id, title="x"))
+    db.commit()
+    calls = []
+
+    def fake(db_, rt, conn_, item, design=None, cfg=None):
+        calls.append(item.provider_ref)
+        _prod(db_, sku="new" + item.provider_ref, supplier_connection_id=conn_.id, supplier_product_id=item.provider_ref + "-n", supplier_vid="n" + item.provider_ref, listing_status="listed")
+        item.status = "listed"
+    monkeypatch.setattr(PP, "_bring_to_store", fake)
+    can, ko, km = pod_relist.removable(db)
+    assert [p.sku for p in can] == ["a"] and ko == 1 and km == 1
+    res = pod_relist.run(db, object(), None)
+    assert calls == ["REF1"] and res["relisted"] == 1 and res["removed"] == 1
+    skus = {p.sku for p in db.query(Product).all()}
+    assert "a" not in skus and {"m", "o", "newREF1"} <= skus
+
+
+def test_pod_subpages_and_menu_sections(tmp_path):
+    from fastapi.testclient import TestClient
+    from app.config import Config
+    from app.main import create_app
+    cfg = Config(app_env="test", database_url=f"sqlite:///{tmp_path}/t.db", secret_key="s" * 32, internal_api_key="k" * 32,
+                 admin_username="owner$$x", admin_password="test-pass-$$&&-9", timezone="UTC")
+    with TestClient(create_app(cfg)) as c:
+        c.post("/login", data={"username": "owner$$x", "password": "test-pass-$$&&-9"})
+        c.post("/business/pod/on") if False else None
+        from app.services import mode
+        with c.app.state.database.SessionLocal() as s:
+            mode.set_on(s, "pod", True)
+            mode.set_on(s, "ebook", True)
+            s.commit()
+        for u in ("/pod", "/pod/designs", "/pod/listings", "/pod/settings", "/pod/care", "/podmanager"):
+            r = c.get(u)
+            assert r.status_code == 200, u
+            assert "/pod/listings" in r.text and "/pod/care" in r.text  # tab bar everywhere
+        r = c.get("/pod/listings")
+        assert "Dobara list karo" in r.text
+        for h in ("Print-on-demand framework", "Affiliate framework", "Ebook framework"):
+            assert h in r.text
+        assert c.get("/pod/settings").text.count('action="/pod/settings"') == 1
+        assert 'action="/pod/make"' not in c.get("/pod/settings").text
+        assert 'action="/pod/make"' in c.get("/pod").text
+
+
+def test_dropship_relist_refreshes_without_deleting(db, monkeypatch):
+    from app.services import autocatalog, pod_relist
+    a = _prod(db, sku="d1", kind="dropship", supplier_connection_id=1, supplier_vid="v1")
+    m = _prod(db, sku="d2", kind="dropship", supplier_connection_id=1, supplier_vid="v2", manual_override=True)
+    p = _prod(db, sku="p1", kind="pod", supplier_connection_id=1, supplier_vid="v3")
+    seen = []
+
+    class RT:
+        def supplier_for(self, cid):
+            return object()
+    monkeypatch.setattr(autocatalog, "_activate", lambda db_, rt, ad, prod: (seen.append(prod.sku) or True, ""))
+    r = pod_relist.refresh_dropship(db, RT())
+    assert seen == ["d1"] and r == {"ok": 1, "bad": 0} and db.query(Product).count() == 3

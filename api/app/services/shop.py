@@ -80,6 +80,58 @@ def _item(p: Product) -> dict:
     return d
 
 
+SIZE_ORDER = ["XXS", "XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"]
+OPT_NAMES = {"tshirt": ("Colour", "Size"), "hoodie": ("Colour", "Size"), "tote": ("Colour", "Size"), "phone_case": ("Finish", "Phone model"), "mug": ("Style", "Size")}
+
+
+def _base_title(t: str) -> str:
+    """'Plant Parent - T-shirt - Plant Parent - T-shirt / Olive / XS' -> 'Plant Parent - T-shirt' (the supplier repeats the product title in the variant name)."""
+    base = t.split(" / ")[0].strip()
+    parts = base.split(" - ")
+    if len(parts) % 2 == 0 and parts[: len(parts) // 2] == parts[len(parts) // 2:]:
+        base = " - ".join(parts[: len(parts) // 2])
+    return base
+
+
+def group_variants(rows: list[tuple[Product, dict]], db: Session) -> list[dict]:
+    """v24.61: a POD design arrives from the supplier as one product per colour x size. The shop shows ONE card per design (one supplier product) with a colour
+    and size chooser; every variant keeps its own id, price and stock for the cart. Other products are untouched."""
+    from . import pod_publish as PP
+    out: list[dict] = []
+    groups: dict[tuple, dict] = {}
+    for p, item in rows:
+        if p.kind != "pod" or not p.supplier_product_id or " / " not in p.title:
+            out.append(item)
+            continue
+        key = (p.supplier_connection_id, p.supplier_product_id)
+        g = groups.get(key)
+        opts = [x.strip() for x in p.title.split(" / ")[1:]]
+        v = {"id": p.id, "a": opts[0] if opts else "", "b": opts[1] if len(opts) > 1 else "", "price_usd": item["price_usd"], "stock": item["stock"]}
+        if g is None:
+            g = dict(item)
+            g["title"] = _base_title(p.title)
+            g["variants"] = []
+            g["_t"] = PP.ptype_of(p) or ""
+            groups[key] = g
+            out.append(g)
+        else:
+            g["reviews"] = g.get("reviews", 0) + item.get("reviews", 0)
+        g["variants"].append(v)
+    for g in groups.values():
+        vs = g["variants"]
+        colours = list(dict.fromkeys(v["a"] for v in vs))
+        vs.sort(key=lambda v: (colours.index(v["a"]), SIZE_ORDER.index(v["b"]) if v["b"] in SIZE_ORDER else 99, v["b"]))
+        names = OPT_NAMES.get(g.pop("_t"), ("Option", "Size"))
+        g["opt_names"] = list(names[: 2 if any(v["b"] for v in vs) else 1])
+        g["price_usd"] = str(min(Decimal(v["price_usd"]) for v in vs))
+        g["stock"] = max(v["stock"] for v in vs)
+        g["id"] = vs[0]["id"]
+        if len(vs) < 2:
+            g.pop("variants")
+            g.pop("opt_names")
+    return out
+
+
 def products(db: Session, biz: str = "") -> list[dict]:
     biz = biz if biz in ("affiliate", "pod", "dropship", "shop", "content") else ""
     hit = _cache.get("products:" + biz)
@@ -88,7 +140,8 @@ def products(db: Session, biz: str = "") -> list[dict]:
     from . import support
     rt_ = support.ratings(db)
     q = BZ.filter_products(db, sellable(db), biz)  # only products of businesses that are ON (a dedicated website: only its own business)
-    rows = [{**_item(p), "rating": rt_.get(p.id, (0, 0))[0], "reviews": rt_.get(p.id, (0, 0))[1]} for p in q.order_by(Product.listed_at.desc(), Product.id.desc()).limit(300).all()]
+    rows = [(p, {**_item(p), "rating": rt_.get(p.id, (0, 0))[0], "reviews": rt_.get(p.id, (0, 0))[1]}) for p in q.order_by(Product.listed_at.desc(), Product.id.desc()).limit(3000).all()]
+    rows = group_variants(rows, db)[:300]
     _cache["products:" + biz] = (time.monotonic(), rows)
     return rows
 
