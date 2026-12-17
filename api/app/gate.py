@@ -14,7 +14,7 @@ from pathlib import Path
 SITE_DIR = Path(__file__).resolve().parent / "storefront"
 COOKIE = "cd_gate"
 COOKIE_AGE = 12 * 3600
-PUBLIC_PREFIX = ("/shop/", "/webhooks/", "/internal/", "/static/", "/feed/", "/mcpapi/", "/aiapi/")
+PUBLIC_PREFIX = ("/pair/", "/shop/", "/webhooks/", "/internal/", "/static/", "/feed/", "/mcpapi/", "/aiapi/")
 PUBLIC_EXACT = {"/mcpapi", "/ping", "/health", "/shop", "/favicon.svg", "/favicon.ico", "/manifest.webmanifest", "/sw.js"}
 STORE_FILES = {"app.js", "config.js", "legal.js", "tailwind.css", "favicon.svg", "privacy.html", "terms.html", "refund.html", "shipping.html", "ebooks.html"}
 ALIASES = {"/blog": "/shop/blog", "/sitemap.xml": "/shop/sitemap.xml", "/robots.txt": "/shop/robots.txt"}
@@ -98,6 +98,8 @@ class PrivateGate:
         async def snd(msg):
             if msg["type"] == "http.response.start":
                 hs = list(msg.get("headers", [])) + [(b"cache-control", b"no-store"), (b"x-robots-tag", b"noindex, nofollow")]
+                if opened:  # v24.63: every use renews the gate cookie, so a phone that is used stays open
+                    hs.append((b"set-cookie", (f"{COOKIE}={self.cookie}; Path=/; Max-Age={self.age}; HttpOnly; SameSite=Strict" + ("; Secure" if self.secure else "")).encode()))
                 if self.secure:
                     hs.append((b"strict-transport-security", b"max-age=31536000"))
                 msg = {**msg, "headers": hs}

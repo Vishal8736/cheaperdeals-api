@@ -1,9 +1,18 @@
 {% extends "base.html" %}
+{% from "partials/_macros.html" import csrf with context %}
 {% block title %}Mobile app - AIO Autonomous Business Framework{% endblock %}
 {% block livemode %}off{% endblock %}
 {% block content %}
 <div class="mb-5"><h1 class="display text-3xl font-extrabold">Mobile app: phone se full control</h1>
   <p class="muted mt-1 max-w-[75ch]">Ye dashboard apne phone par ek <b>asli app jaisa</b> install ho sakta hai: apna icon, full-screen (bina address bar), home screen se seedha khulta hai. Dashboard ke saare page (orders, approvals, products, alerts, agents, settings...) wahi hain, to control bhi poora milta hai. Version {{ version }}.</p></div>
+
+<div class="panel mb-5"><div class="panel-b">
+  <h2 class="font-bold mb-2">0. Phone ka login link (WhatsApp se bhejo)</h2>
+  <p class="text-sm mb-2">Yahan se ek <b>ek-baar-wala, 10 minute ka link</b> banta hai. Phone par kholte hi wo phone login ho jaata hai (username/password dobara nahi likhna) aur app <b>{{ days }} din</b> tak khula rehta hai; jitna use karoge utna aage badhta rehta hai.</p>
+  {% if link %}<div class="panel-b" style="border:1px solid #D8DCD5;border-radius:8px"><b>Link (sirf abhi dikhega):</b><br><input class="in" id="pl" readonly value="{{ link }}" onclick="this.select()"><div class="flex gap-2 mt-2"><button class="btn btn-sm" type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('pl').value)">Copy</button><a class="btn btn-accent btn-sm" target="_blank" rel="noopener" href="https://wa.me/?text={{ link|urlencode }}">WhatsApp se bhejo</a></div></div>{% endif %}
+  <form method="post" action="/mobileapp/pair" class="mt-2">{{ csrf() }}<button class="btn btn-ghost btn-sm">Naya phone link banao</button></form>
+  <p class="help mt-2" style="display:block">Link me password nahi hota. Ye sirf <b>ek baar</b> chalta hai, 10 minute baad khud band, aur naya banate hi purana band. Jise ye link pehle khol de wahi login hota hai, isliye sirf apne aap ko bhejo (WhatsApp "Message yourself"). Phone kho jaye to System/Account page se "sab logout" ya SECRET_KEY badal do.</p>
+</div></div>
 
 <div class="panel mb-5"><div class="panel-b">
   <h2 class="font-bold mb-2">1. Install (Android, Chrome)</h2>

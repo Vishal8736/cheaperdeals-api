@@ -278,7 +278,57 @@ def service_worker():
 @auth.get("/mobileapp", response_class=HTMLResponse)
 def mobileapp_page(request: Request, db: Session = Depends(get_db)):
     """v24.58: install this dashboard on an Android phone as an app (PWA)."""
-    return page(request, db, "mobileapp.html", version=OPS.VERSION)
+    return page(request, db, "mobileapp.html", version=OPS.VERSION, link=request.session.pop("pair_link", ""), days=request.app.state.cfg.remember_days)
+
+
+@auth.post("/mobileapp/pair", dependencies=[Depends(verify_csrf)])
+def mobileapp_pair(request: Request, db: Session = Depends(get_db)):
+    """v24.63: make a one-time, 10-minute phone link (no password inside). Shown once on the next page view."""
+    from ..services import pairing
+    base = str(request.base_url).rstrip("/")
+    if request.app.state.cfg.is_prod and base.startswith("http://"):
+        base = "https://" + base[7:]
+    request.session["pair_link"] = f"{base}/pair/{pairing.create(db)}"
+    return back("/mobileapp")
+
+
+@router.get("/pair/{token}", response_class=HTMLResponse)
+def pair_confirm(token: str, db: Session = Depends(get_db)):
+    """A GET only shows a button: WhatsApp/Chrome link previews fetch links by themselves and must not use the one-time link up."""
+    from html import escape
+    from ..services import pairing
+    if not pairing.peek(db, token):
+        raise HTTPException(404, "Not Found")
+    return HTMLResponse(f'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Phone jodo</title>'
+                        f'<body style="font-family:system-ui;max-width:26rem;margin:15vh auto;padding:0 1rem;text-align:center"><h2>Is phone ko admin se jodo</h2>'
+                        f'<p>Ye phone login ho jayega aur app ki tarah khula rahega. Sirf apna phone ho to dabao.</p>'
+                        f'<form method="post" action="/pair/{escape(token)}"><button style="font-size:1.1rem;padding:.8rem 1.4rem">Haan, jodo</button></form></body>',
+                        headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer"})
+
+
+@router.post("/pair/{token}")
+def pair_open(token: str, request: Request, db: Session = Depends(get_db)):
+    """Public (the token is the credential): signs this phone in and opens the private gate, once."""
+    from fastapi.responses import RedirectResponse
+    from ..gate import COOKIE, cookie_value, slug_for
+    from ..security import csrf_token
+    from ..services import pairing
+    app, cfg = request.app, request.app.state.cfg
+    ip = request.client.host if request.client else "unknown"
+    if app.state.limiter.blocked(ip):
+        raise HTTPException(429, "Too many attempts")
+    if not pairing.consume(db, token):
+        app.state.limiter.fail(ip)
+        raise HTTPException(404, "Not Found")
+    app.state.limiter.reset(ip)
+    request.session.clear()
+    request.session["user"] = cfg.admin_username
+    csrf_token(request)
+    r = RedirectResponse("/", status_code=303)
+    r.set_cookie(COOKIE, cookie_value(cfg.secret_key, slug_for(cfg.internal_api_key, cfg.admin_gate)), max_age=cfg.remember_days * 86400, httponly=True,
+                 samesite="strict", secure=cfg.is_prod, path="/")
+    r.headers["cache-control"] = "no-store"
+    return r
 
 
 # ---- returns, invoice, risk (profit & loss itself lives in services/pnl.py + routers/pnl.py, since v24.12) ---

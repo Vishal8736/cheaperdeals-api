@@ -230,7 +230,7 @@ def test_remember_days_drive_cookie_and_session_age(monkeypatch):
     assert PrivateGate(lambda *a: None, cfg).age == 30 * 86400
     monkeypatch.setenv("ADMIN_REMEMBER_DAYS", "999")
     assert Config(app_env="test", database_url="sqlite:///:memory:", secret_key="s" * 32, internal_api_key="k" * 32, admin_username="owner$$x",
-                  admin_password="test-pass-$$&&-9", timezone="UTC").remember_days == 90
+                  admin_password="test-pass-$$&&-9", timezone="UTC").remember_days == 365
 
 
 def test_ops_version_is_the_app_version():
@@ -358,3 +358,33 @@ def test_dropship_relist_refreshes_without_deleting(db, monkeypatch):
     monkeypatch.setattr(autocatalog, "_activate", lambda db_, rt, ad, prod: (seen.append(prod.sku) or True, ""))
     r = pod_relist.refresh_dropship(db, RT())
     assert seen == ["d1"] and r == {"ok": 1, "bad": 0} and db.query(Product).count() == 3
+
+
+def test_phone_pairing_link_is_single_use_and_has_no_password(tmp_path):
+    import re
+    from fastapi.testclient import TestClient
+    from app.config import Config
+    from app.main import create_app
+    cfg = Config(app_env="test", database_url=f"sqlite:///{tmp_path}/t.db", secret_key="s" * 32, internal_api_key="k" * 32,
+                 admin_username="owner$$x", admin_password="test-pass-$$&&-9", timezone="UTC")
+    app = create_app(cfg)
+    with TestClient(app) as owner:
+        owner.post("/login", data={"username": "owner$$x", "password": "test-pass-$$&&-9"})
+        r = owner.get("/mobileapp")
+        tok = re.search(r'name="csrf[^"]*" value="([^"]+)"', r.text)
+        r = owner.post("/mobileapp/pair", data={"csrf_token": tok.group(1) if tok else ""}, follow_redirects=True)
+        m = re.search(r'/pair/([A-Za-z0-9_-]+)', r.text)
+        assert m, r.text[:300]
+        t = m.group(1)
+        assert "test-pass" not in r.text and "owner$$x" not in t
+        from starlette.testclient import TestClient as TC
+        phone = TC(app)  # same running app, separate cookie jar
+        assert phone.get("/pair/bad").status_code == 404
+        assert phone.get("/mobileapp", follow_redirects=False).status_code != 200  # not signed in yet
+        assert phone.get(f"/pair/{t}").status_code == 200  # preview only, token still valid
+        assert phone.get(f"/pair/{t}").status_code == 200
+        r = phone.post(f"/pair/{t}", follow_redirects=False)
+        assert r.status_code == 303 and "cd_gate" in r.headers.get("set-cookie", "")
+        assert phone.get("/mobileapp", follow_redirects=False).status_code == 200  # signed in, no password typed
+        other = TC(app)
+        assert other.post(f"/pair/{t}", follow_redirects=False).status_code == 404  # single use
