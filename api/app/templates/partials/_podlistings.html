@@ -10,6 +10,10 @@
   <p class="muted text-sm max-w-[72ch]">"Dobara list karo": pehle backup banta hai, phir purane POD products (jin par order nahi hai aur jo manual nahi hain) hatakar supplier ke bane items se naye sire se list hote hain. Ek baar me {{ ls.limit }} items (supplier rate limit); baaki ke liye dobara dabao. Order history aur manual products ko haath nahi lagta.</p>
   <form method="post" action="/pod/relist" onsubmit="return confirm('Purane POD products hata kar dobara list karu? Backup pehle banega.')">{{ csrf() }}<button class="btn btn-accent btn-sm" {% if not ls.removable %}disabled{% endif %}>Dobara list karo</button></form>
  </div></div>
+<div class="panel mb-5"><div class="panel-h"><h2 class="display text-lg font-bold">POD ko shuru se start karo</h2></div><div class="panel-b grid gap-2">
+  <p class="muted text-sm max-w-[72ch]">Saare POD products website se hat jaate hain (backup pehle), designs saaf hote hain, aur agent naye sire se banana shuru karta hai: ek product par ek hi design, colours multiple. Order wale products sirf chhupte hain. Printful account me pehle bane products wahin rehte hain.</p>
+  <form method="post" action="/pod/reset" class="flex gap-2 items-center" onsubmit="return confirm('Sach me POD ko shuru se karna hai? Saare POD products hat jayenge.')">{{ csrf() }}<input class="in" name="confirm" placeholder="RESET likho" style="max-width:10rem" autocomplete="off"><button class="btn btn-sm" style="background:#B42318;color:#fff">POD reset</button></form>
+</div></div>
 <div class="panel mb-5"><div class="panel-h"><h2 class="display text-lg font-bold">Products (sabse naye 40)</h2></div>
  {% if ls.rows %}<div class="panel-b overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left muted"><th>Title</th><th>Type</th><th>Status</th><th>Price</th></tr></thead><tbody>
  {% for p in ls.rows %}<tr><td>{{ p.title[:70] }}</td><td>{{ p.category }}</td><td><span class="chip chip-{{ 'ok' if p.listing_status == 'listed' else 'warn' }}">{{ p.listing_status }}</span></td><td>{{ p.selling_price }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="panel-b muted">Abhi koi POD product nahi.</p>{% endif %}</div>

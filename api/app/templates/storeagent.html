@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "partials/_macros.html" import csrf with context %}
+{% block title %}Store Manager AI - AIO Autonomous Business Framework{% endblock %}
+{% block content %}
+<div class="mb-5"><h1 class="display text-3xl font-extrabold">Store Manager AI</h1>
+  <p class="muted mt-1 max-w-[72ch]">Apni bhasha me likho kya karna hai (jaise "saare POD products hata do", "mug ke daam 10% badhao", "ye product band karo"). Tumhara jodha hua AI provider khud tools chunta hai aur products asli me hatata/badalta hai. Koi likhi-likhayi script nahi: AI nahi jura to ye kaam nahi karta.</p>
+  <p class="help mt-2" style="display:block">Safety: pehle backup, order wale products hatne ki jagah chhupte hain, manual products tabhi chhue jaate hain jab unka id naam se do.</p></div>
+{% if not ai_on %}<div class="help mb-5" style="display:block">AI provider abhi nahi jura. <a class="underline" href="/assistant">Assistant page</a> par Base URL, key aur model daalo.</div>{% endif %}
+<form method="post" action="/storeagent/run" class="panel panel-b grid gap-3 mb-5">{{ csrf() }}
+  <label class="f" for="pr">Kya karna hai?</label>
+  <textarea class="in" id="pr" name="prompt" rows="3" maxlength="2000" placeholder="Jaise: sabhi POD products hata do aur batao kitne hate" required></textarea>
+  <div><button class="btn btn-accent btn-sm" {% if not ai_on %}disabled{% endif %}>Karo</button></div>
+</form>
+{% if result %}<div class="panel mb-5"><div class="panel-h"><h2 class="display text-lg font-bold">Jawab</h2></div><div class="panel-b grid gap-2">
+  <div class="muted text-sm">Tumne kaha: {{ result.prompt }}</div>
+  <div style="white-space:pre-wrap">{{ result.reply }}</div>
+  {% if result.steps %}<details><summary class="text-sm muted">Kya-kya kiya ({{ result.steps|length }} step, model {{ result.model }})</summary><ul class="text-xs grid gap-1 mt-2">{% for s in result.steps %}<li><b>{{ s.tool }}</b> {{ s.args }} &rarr; {{ s.result }}</li>{% endfor %}</ul></details>{% endif %}
+</div></div>{% endif %}
+{% endblock %}

@@ -388,3 +388,81 @@ def test_phone_pairing_link_is_single_use_and_has_no_password(tmp_path):
         assert phone.get("/mobileapp", follow_redirects=False).status_code == 200  # signed in, no password typed
         other = TC(app)
         assert other.post(f"/pair/{t}", follow_redirects=False).status_code == 404  # single use
+
+
+# ---- v24.64: reset POD, store manager AI, alert/report fixes ----
+def test_reset_pod_keeps_order_rows_hidden_and_clears_designs(db, tmp_path, monkeypatch):
+    from app.models import Connection, Design, Order, OrderItem, PodItem, Alert
+    from app.services import pod_relist
+    monkeypatch.setattr(pod_relist, "backup", lambda cfg, db_: "b.db")
+    conn = Connection(kind="supplier", type="printful", name="pf"); db.add(conn); db.flush()
+    des = Design(token="t9", text="X", niche="n", style="s", png=b"x"); db.add(des); db.flush()
+    db.add(PodItem(design_id=des.id, connection_id=conn.id, ptype="mug", status="listed", provider_ref="R", title="X"))
+    a = _prod(db, sku="r1", supplier_connection_id=conn.id, supplier_vid="r1", listing_status="listed")
+    b = _prod(db, sku="r2", supplier_connection_id=conn.id, supplier_vid="r2", listing_status="listed")
+    d = _prod(db, sku="dd", kind="dropship", supplier_vid="dd", listing_status="listed")
+    o = Order(store_order_id="s2", customer_email="a@b.c"); db.add(o); db.flush()
+    db.add(OrderItem(order_id=o.id, product_id=b.id, title="x"))
+    db.add(Alert(level="warning", source="stock_sync", message="m", dedupe_key=f"ss-{a.id}"))
+    db.commit()
+    r = pod_relist.reset_pod(db, None)
+    skus = {p.sku: p for p in db.query(Product).all()}
+    assert "r1" not in skus and skus["r2"].active is False and skus["r2"].listing_status == "draft"
+    assert skus["dd"].listing_status == "listed"  # dropship untouched
+    assert db.query(Design).count() == 0 and db.query(PodItem).count() == 0
+    assert r["removed"] == 1 and r["alerts"] == 1
+
+
+def test_store_manager_uses_the_model_tools_and_refuses_without_ai(db, monkeypatch):
+    import json
+    from app.services import assistant as AI, store_agent
+    a = _prod(db, sku="s1", kind="pod", supplier_vid="s1", listing_status="listed")
+    b = _prod(db, sku="s2", kind="dropship", supplier_vid="s2", listing_status="listed")
+    monkeypatch.setattr(AI, "configured", lambda d: False)
+    with pytest.raises(AI.AIError):
+        store_agent.run(db, None, "hata do")
+    monkeypatch.setattr(AI, "configured", lambda d: True)
+    monkeypatch.setattr(AI, "config", lambda d: {"model": "m", "base_url": "x", "key": "k", "style": "openai", "auto": False})
+    from app.services import pod_relist
+    monkeypatch.setattr(pod_relist, "backup", lambda cfg, d: "b")
+
+    def fake(c, m, system, message, tools, ex, max_steps=6):  # the "model" decides; the tools really act
+        r1 = ex("remove_matching", {"kind": "pod"})
+        r2 = ex("remove_matching", {})  # no filter must be refused
+        r3 = ex("update_product", {"product_id": b.id, "selling_price": 12.5})
+        return "ho gaya", [{"tool": "x", "args": {}, "result": r1 + r2 + r3}]
+    monkeypatch.setattr(AI, "call_agentic", fake)
+    out = store_agent.run(db, None, "pod hata do")
+    assert out["reply"] == "ho gaya" and "Refused" in out["steps"][0]["result"]
+    assert {p.sku for p in db.query(Product).all()} == {"s2"}
+    assert str(db.query(Product).one().selling_price) == "12.50"
+
+
+def test_activity_dropship_block_counts_only_dropship(db):
+    from app.services import activity
+    _prod(db, sku="p9", kind="pod", supplier_vid="p9", listing_status="listed")
+    _prod(db, sku="d9", kind="dropship", supplier_vid="d9", listing_status="listed")
+    d = activity.counts(db)["dropship"]
+    if d is not None:
+        assert d["products_total"] == 1
+
+
+def test_clean_alerts_closes_alerts_of_deleted_products(db):
+    from app.models import Alert
+    from app.services import pod_care
+    db.add(Alert(level="warning", source="stock_sync", message="m", dedupe_key="ss-99999"))
+    db.commit()
+    assert pod_care.clean_alerts(db) == 1
+
+
+def test_store_manager_page_and_reset_route(tmp_path):
+    from fastapi.testclient import TestClient
+    from app.config import Config
+    from app.main import create_app
+    cfg = Config(app_env="test", database_url=f"sqlite:///{tmp_path}/t.db", secret_key="s" * 32, internal_api_key="k" * 32,
+                 admin_username="owner$$x", admin_password="test-pass-$$&&-9", timezone="UTC")
+    with TestClient(create_app(cfg)) as c:
+        c.post("/login", data={"username": "owner$$x", "password": "test-pass-$$&&-9"})
+        r = c.get("/storeagent")
+        assert r.status_code == 200 and "Store Manager AI" in r.text
+        assert "POD reset" in c.get("/pod/listings").text

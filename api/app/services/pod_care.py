@@ -115,10 +115,11 @@ def relist_drafts(db: Session, rt) -> int:
 def clean_alerts(db: Session) -> int:
     """v24.55: the old per-product 'could not read supplier data' alerts of POD products that are on the website now are closed (up to 1500 per run)."""
     listed = {p.id for p in db.query(Product.id).filter(Product.kind == "pod", Product.listing_status == "listed").all()}
+    existing = {r[0] for r in db.query(Product.id).all()}  # v24.64: an alert about a product that no longer exists can never be fixed: close it
     n = 0
     for a in db.query(Alert).filter(Alert.resolved.is_(False), Alert.source == "stock_sync", Alert.dedupe_key.like("ss-%")).limit(1500).all():
         key = a.dedupe_key[3:]
-        if key.isdigit() and int(key) in listed:
+        if key.isdigit() and (int(key) in listed or int(key) not in existing):
             a.resolved = True
             n += 1
     return n

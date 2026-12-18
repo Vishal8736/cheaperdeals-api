@@ -137,3 +137,30 @@ def refresh_dropship(db: Session, rt, limit: int = 20) -> dict:
     event(db, "lister", f"Dropship dobara listing: {ok} list/refresh hue, {bad} nahi hue", "ok" if not bad else "warn")
     db.commit()
     return {"ok": ok, "bad": bad}
+
+
+def reset_pod(db: Session, cfg) -> dict:
+    """v24.64: POD framework starts again from zero. Backup first. Every POD product without an order line and not hand-managed is deleted; one that has an
+    order (or is manual) is only hidden from the website, so order history stays intact. Designs and design-items are cleared too (new ones are made by the agent).
+    Products created earlier at Printful stay in the Printful account (this project has no delete call for them): remove them there if you do not want them."""
+    from .agents import event
+    from ..models import Alert
+    name = backup(cfg, db)
+    can, kept_o, kept_m = removable(db)
+    _remove(db, can)
+    hidden = 0
+    for p in db.query(Product).filter(Product.kind == "pod").all():
+        p.listing_status, p.active = "draft", False
+        hidden += 1
+    n_items = db.query(PodItem).delete()
+    n_des = db.query(Design).delete()
+    ids = {r[0] for r in db.query(Product.id).all()}
+    closed = 0
+    for a in db.query(Alert).filter(Alert.resolved.is_(False), Alert.source == "stock_sync", Alert.dedupe_key.like("ss-%")).limit(5000).all():
+        k = a.dedupe_key[3:]
+        if k.isdigit() and int(k) not in ids:
+            a.resolved = True
+            closed += 1
+    event(db, "pod", f"POD reset: {len(can)} products hataye, {hidden} (order/manual wale) chhupaye, {n_des} designs aur {n_items} items saaf, {closed} purane alerts band. Backup: {name or 'nahi'}", "warn")
+    db.commit()
+    return {"removed": len(can), "hidden": hidden, "designs": n_des, "items": n_items, "alerts": closed, "backup": name}

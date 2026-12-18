@@ -88,11 +88,12 @@ def counts(db: Session, hours: int = 24) -> dict:
             out[name] = {"error": f"{type(e).__name__}: {str(e)[:120]}"}
 
     def dropship():
-        P = M.Product
-        return {"products_total": _n(db.query(func.count(P.id))),
-                "products_listed": _n(db.query(func.count(P.id)).filter(P.listing_status == "listed")),
-                "products_draft": _n(db.query(func.count(P.id)).filter(P.listing_status == "draft")),
-                "products_new_window": _n(db.query(func.count(P.id)).filter(P.created_at >= since)) if hasattr(P, "created_at") else 0,
+        P = M.Product  # v24.64: only real dropship products (POD variants were being counted here and made the report look like 187 dropship products)
+        K = P.kind == "dropship"
+        return {"products_total": _n(db.query(func.count(P.id)).filter(K)),
+                "products_listed": _n(db.query(func.count(P.id)).filter(K, P.listing_status == "listed")),
+                "products_draft": _n(db.query(func.count(P.id)).filter(K, P.listing_status == "draft")),
+                "products_new_window": _n(db.query(func.count(P.id)).filter(K, P.created_at >= since)) if hasattr(P, "created_at") else 0,
                 "store_listings": _n(db.query(func.count(M.ProductListing.id)).filter(M.ProductListing.status == "listed")),
                 "listing_errors": _n(db.query(func.count(M.ProductListing.id)).filter(M.ProductListing.status == "error")),
                 "orders_total": _n(db.query(func.count(M.Order.id))),
