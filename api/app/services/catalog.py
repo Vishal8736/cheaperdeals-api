@@ -42,12 +42,28 @@ def already_imported(db: Session, connection_id: int, items: list[CatalogItem]) 
     return {r[0] for r in q.all()}
 
 
+def pod_connection_ids(db: Session) -> set[int]:
+    """Ids of the print-on-demand supplier connections (Printful / Printify)."""
+    return {c.id for c in db.query(Connection).filter(Connection.type.in_(("pod_printful", "pod_printify"))).all()}
+
+
+def backfill_pod_kind(db: Session) -> int:
+    """Products that came from a POD connection must carry kind='pod' (older imports got the 'dropship' default)."""
+    ids = pod_connection_ids(db)
+    if not ids:
+        return 0
+    n = db.query(Product).filter(Product.supplier_connection_id.in_(ids), Product.kind != "pod").update({Product.kind: "pod"}, synchronize_session="fetch")
+    db.flush()
+    return n
+
+
 def import_items(db: Session, rt, connection_id: int, wanted: set[str], query: str, page: int, *, markup_pct: Decimal | None = None, items: list | None = None) -> dict:
     """Import the chosen products (matched by supplier product id) as drafts. Prices are re-read from the supplier, never from the browser."""
     items = [i for i in (items if items is not None else search(db, rt, connection_id, query, page, 50)) if i.supplier_product_id in wanted]
     adapter = supplier_adapter(rt, connection_id)
     markup = markup_pct if markup_pct is not None else S.get_decimal(db, "markup_pct")
     cid = connection_id or None
+    kind = "pod" if (cid is not None and cid in pod_connection_ids(db)) else "dropship"
     made, skipped, failed = [], 0, []
     for it in items:
         vid, cost = it.vid, it.cost
@@ -72,7 +88,7 @@ def import_items(db: Session, rt, connection_id: int, wanted: set[str], query: s
         p = Product(store_product_id=f"draft-{secrets.token_hex(5)}", sku=it.sku, title=it.title[:255], supplier_vid=vid,
                     supplier_price=cost, selling_price=sell, stock=it.stock, supplier_connection_id=cid,
                     supplier_product_id=it.supplier_product_id, image_url=it.image_url[:600], description=it.description,
-                    category=it.category[:128], source="import", listing_status="draft", last_synced_at=utcnow())
+                    category=it.category[:128], source="import", listing_status="draft", kind=kind, last_synced_at=utcnow())
         db.add(p)
         made.append(p)
     db.flush()

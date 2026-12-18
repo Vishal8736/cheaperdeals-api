@@ -29,6 +29,8 @@ def _children() -> list:
 
 def removable(db: Session) -> tuple[list[Product], int, int]:
     """(products that can be removed, kept because of orders, kept because manual)"""
+    from . import catalog as _cat
+    _cat.backfill_pod_kind(db)  # older imports were saved as dropship
     used = {r[0] for r in db.query(OrderItem.product_id).filter(OrderItem.product_id.isnot(None)).distinct().all()}
     can, kept_o, kept_m = [], 0, 0
     for p in db.query(Product).filter(Product.kind == "pod").all():
@@ -140,6 +142,8 @@ def refresh_dropship(db: Session, rt, limit: int = 20) -> dict:
 
 
 def reset_pod(db: Session, cfg) -> dict:
+    from . import catalog as _cat
+    _cat.backfill_pod_kind(db)
     """v24.64: POD framework starts again from zero. Backup first. Every POD product without an order line and not hand-managed is deleted; one that has an
     order (or is manual) is only hidden from the website, so order history stays intact. Designs and design-items are cleared too (new ones are made by the agent).
     Products created earlier at Printful stay in the Printful account (this project has no delete call for them): remove them there if you do not want them."""

@@ -466,3 +466,30 @@ def test_store_manager_page_and_reset_route(tmp_path):
         r = c.get("/storeagent")
         assert r.status_code == 200 and "Store Manager AI" in r.text
         assert "POD reset" in c.get("/pod/listings").text
+
+
+def test_import_from_pod_connection_sets_kind_pod_and_backfill(db):
+    """v24.65: live data had POD products saved as 'dropship', so every kind=='pod' feature matched nothing."""
+    from app.adapters.base import CatalogItem
+    from app.models import Connection
+    from app.services import catalog, pod_relist
+
+    class _Rt:
+        def supplier_for(self, cid):
+            return object()
+
+    pc = Connection(kind="supplier", type="pod_printful", name="Printful", enabled=True)
+    cj = Connection(kind="supplier", type="cj", name="CJ", enabled=True)
+    db.add_all([pc, cj])
+    db.flush()
+    mk = lambda i: CatalogItem(supplier_product_id=f"s{i}", vid=f"v{i}", title=f"Mug {i}", cost=Decimal("8"), stock=999, sku=f"m{i}", category="Mug")
+    catalog.import_items(db, _Rt(), pc.id, {"s1"}, "", 1, items=[mk(1)])
+    catalog.import_items(db, _Rt(), cj.id, {"s2"}, "", 1, items=[mk(2)])
+    kinds = {p.supplier_vid: p.kind for p in db.query(Product).all()}
+    assert kinds == {"v1": "pod", "v2": "dropship"}
+    # an old row saved as dropship from the POD connection is repaired and then found by reset
+    old = _prod(db, sku="old", supplier_vid="old", kind="dropship", supplier_connection_id=pc.id, listing_status="listed")
+    removable, _, _ = pod_relist.removable(db)
+    assert old.id in {p.id for p in removable}
+    assert db.get(Product, old.id).kind == "pod"
+    assert [p.kind for p in db.query(Product).filter(Product.supplier_connection_id == cj.id)] == ["dropship"]

@@ -135,6 +135,8 @@ def waiting_orders(db: Session) -> int:
 def run(db: Session, rt=None, cfg=None) -> dict:
     if S.get_bool(db, "paused"):
         return {"paused": True}
+    from . import catalog as _cat
+    _cat.backfill_pod_kind(db)
     res = {"unstuck": unstick(db), "tagged": tag_types(db), "compacted": compact_designs(db), "hidden": hide_dead(db), "relisted": relist_drafts(db, rt), "alerts_closed": clean_alerts(db), "orders_waiting": waiting_orders(db)}
     S.set_value(db, "pod_care_report", json.dumps({**res, "at": utcnow().isoformat(timespec="seconds")}))
     if res["hidden"]:

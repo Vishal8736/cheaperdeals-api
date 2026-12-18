@@ -57,6 +57,15 @@ def create_app(cfg: Config | None = None, runtime: Runtime | None = None) -> Fas
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         database.create_all()
+        try:
+            from .services import catalog as _cat
+            with database.session() as _s:
+                _n = _cat.backfill_pod_kind(_s)
+                _s.commit()
+            if _n:
+                log.info("POD products re-labelled kind=pod: %s", _n)
+        except Exception as _e:  # never block start-up
+            log.warning("pod kind backfill skipped: %s", _e)
         _diag.install(database, cfg.app_env)
         log.info("App start: env=%s, database=%s", cfg.app_env, "postgres" if cfg.database_url.startswith("postgres") else "sqlite")
         from contextlib import AsyncExitStack

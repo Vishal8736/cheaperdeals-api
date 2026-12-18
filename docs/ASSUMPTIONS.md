@@ -703,3 +703,8 @@ Request (verbatim, Hindi): fix the gaps in the 17 Dec report; remove all product
 - "Store Manager AI" (/storeagent): the connected AI provider (Assistant page) calls tools that really delete/hide/re-price/reset products; no scripted fallback (refuses without AI). Backup before the first destructive change; order-history rows hidden not deleted; manual products only touched by explicit id; filterless bulk delete refused.
 - Report fixes: DROPSHIP block counts only kind=dropship; stock_sync alerts of deleted products are closed.
 - Not fixable in code: zero traffic/social posts (needs his social accounts), slow dashboard (4-5 s on Render free) not profiled; product types default stays tshirt/mug/phone_case (other types are unverified against Printful).
+
+## v24.65 — POD products were saved as "dropship" (found on the live system)
+Request: "इसमें जो कमियां हैं उसे फिक्स कर दो … सभी प्रोडक्ट रिमूव कर दो … असिस्टेंट के पास पूरा एक्सेस हो" + "mpc ka use kar ke dashbord aur pura project ko dekho".
+Finding (via the project MCP, read-only): live Printful products had `kind="dropship"`; nothing set `kind="pod"`, so POD reset/relist/care/Store Manager filters matched nothing.
+Fix: `catalog.import_items` sets kind="pod" for pod_printful/pod_printify connections; `catalog.backfill_pod_kind` repairs old rows (at start-up, in pod_care.run, removable/reset_pod and the Store Manager).

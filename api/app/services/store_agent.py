@@ -133,6 +133,8 @@ def run(db: Session, cfg, prompt: str) -> dict:
     """-> {"reply", "steps"}. Raises AI.AIError when no AI provider is connected or it fails (no scripted fallback)."""
     if not AI.configured(db):
         raise AI.AIError("Pehle Assistant page par apna AI provider (Base URL + key + model) jodo. Bina AI ke ye manager kaam nahi karta.")
+    from . import catalog as _cat
+    _cat.backfill_pod_kind(db)
     c = AI.config(db)
     ctx = _Ctx(db, cfg)
     last = None
