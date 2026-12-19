@@ -103,6 +103,8 @@ FITS = {
     "mug": ("mascot", "reaction", "puffy", "extr", "m3", "an3", "inf", "marble", "tiedye", "wcolor", "halftone", "topo", "sunset", "terrazzo", "neon", "papercut"),
     "bottle": ("mascot", "m3", "an3", "inf", "marble", "tiedye", "halftone", "topo", "sunset", "terrazzo", "neon", "papercut", "extr"),
     "phone_case": ("mascot", "m3", "an3", "inf", "marble", "tiedye", "wcolor", "halftone", "topo", "sunset", "terrazzo", "neon", "papercut"),
+    **{k: _ALL for k in ("canvas", "framed_poster", "wallpaper", "tapestry", "blanket", "pillow", "shower_curtain", "towel", "puzzle", "notebook", "apron", "desk_mat")},
+    **{k: ("mascot", "m3", "an3", "inf", "marble", "tiedye", "wcolor", "halftone", "topo", "sunset", "terrazzo", "neon", "papercut", "extr") for k in ("cap", "clock", "coaster")},
     "mousepad": ("mascot", "reaction", "m3", "an3", "inf", "marble", "tiedye", "wcolor", "halftone", "topo", "sunset", "terrazzo", "neon", "papercut", "extr", "puffy"),
 }
 
@@ -827,6 +829,18 @@ def _mockup(master: bytes, ptype: str, pal: str = "") -> bytes:
     elif ptype == "mousepad":
         d.rounded_rectangle((120, 250, 880, 760), radius=60, fill=base, outline="#00000040", width=3)
         area = (170, 290, 830, 720)
+    elif ptype in ("canvas", "framed_poster", "wallpaper", "tapestry", "puzzle", "shower_curtain", "notebook"):  # v24.66: a picture on a wall
+        d.rectangle((60, 60, 940, 940), fill="#EFE9DD")
+        w, h = ((560, 700) if ptype in ("framed_poster", "shower_curtain", "notebook") else (760, 560))
+        x0, y0 = 500 - w // 2, 500 - h // 2
+        d.rectangle((x0 - 14, y0 - 14, x0 + w + 14, y0 + h + 14), fill="#2B2B2B" if ptype != "tapestry" else "#8B7355")
+        area = (x0, y0, x0 + w, y0 + h)
+    elif ptype in ("blanket", "towel", "pillow", "apron", "desk_mat", "cap"):  # soft goods: a rounded cloth piece
+        d.rounded_rectangle((150, 220, 850, 780) if ptype != "pillow" else (230, 230, 770, 770), radius=70 if ptype != "pillow" else 130, fill="#D8D2C4", outline="#00000040", width=3)
+        area = (200, 270, 800, 730) if ptype != "pillow" else (290, 290, 710, 710)
+    elif ptype in ("clock", "coaster"):
+        d.ellipse((200, 200, 800, 800), fill="#FFFFFF", outline="#555555", width=14)
+        area = (270, 270, 730, 730)
     else:  # sticker
         d.ellipse((200, 200, 800, 800), fill="#FFFFFF", outline="#CCCCCC", width=6)
         area = (260, 260, 740, 740)

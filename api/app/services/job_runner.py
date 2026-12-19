@@ -110,7 +110,7 @@ def run_job(db: Session, rt, job: str, trigger: str = "scheduler") -> dict:
             if res.get("paused"):
                 run.done(0, "Paused")
             else:
-                run.done(res["unstuck"] + res["tagged"] + res["compacted"] + res["hidden"], f"{res['unstuck']} atki listing, {res['tagged']} type label, {res['compacted']} design compact, {res['hidden']} bina-bikri product hide, {res['orders_waiting']} order atke")
+                run.done(res["unstuck"] + res["tagged"] + res["compacted"] + res["hidden"], f"{res['unstuck']} atki listing, {res['tagged']} type label, {res['compacted']} design compact, {res['hidden']} bina-bikri product hide, {res['orders_waiting']} order atke, {res.get('dupes_hidden', 0)} duplicate listing hide")
         elif job == "traffic_run":
             from . import traffic
             res = traffic.run(db, rt, rt.cfg)

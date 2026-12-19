@@ -15,6 +15,13 @@
 </div></div>
 
 <div class="panel mb-5"><div class="panel-b">
+  <h2 class="font-bold mb-2">Kisi doosre ko access dena (guest link)</h2>
+  <p class="text-sm mb-2">Dashboard ka address <b>private</b> hai: bina is link ke koi use dekh bhi nahi sakta (404). Yahan se <b>1 ghante ka, ek-baar-wala</b> link banta hai jo sirf login page kholta hai. Login ke liye username, password (aur 2FA) aapko alag se dena hoga.</p>
+  {% if guest %}<div class="panel-b" style="border:1px solid #D8DCD5;border-radius:8px"><b>Guest link (sirf abhi dikhega):</b><br><input class="in" readonly value="{{ guest }}" onclick="this.select()"></div>{% endif %}
+  <form method="post" action="/mobileapp/guest" class="mt-2">{{ csrf() }}<button class="btn btn-ghost btn-sm">Guest link banao</button></form>
+</div></div>
+
+<div class="panel mb-5"><div class="panel-b">
   <h2 class="font-bold mb-2">1. Install (Android, Chrome)</h2>
   <ol class="list-decimal pl-5 space-y-1 text-sm">
     <li>Phone ke <b>Chrome</b> mein apna private admin link kholo (isi page tak aao), login karo.</li>

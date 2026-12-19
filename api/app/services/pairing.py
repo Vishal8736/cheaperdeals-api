@@ -21,31 +21,35 @@ def _h(tok: str) -> str:
     return hashlib.sha256(tok.encode()).hexdigest()
 
 
-def create(db: Session) -> str:
+def create(db: Session, key: str = KEY, ttl: int = TTL) -> str:
     """A new link replaces any older unused one (only one can be open at a time)."""
     tok = secrets.token_urlsafe(32)
-    S.set_value(db, KEY, json.dumps({"h": _h(tok), "exp": int(time.time()) + TTL}))
+    S.set_value(db, key, json.dumps({"h": _h(tok), "exp": int(time.time()) + ttl}))
     db.commit()
     return tok
 
 
-def consume(db: Session, tok: str) -> bool:
+def consume(db: Session, tok: str, key: str = KEY) -> bool:
     """True once for a valid unexpired token, and the token is gone afterwards."""
     try:
-        d = json.loads(S.get(db, KEY, "") or "{}")
+        d = json.loads(S.get(db, key, "") or "{}")
     except ValueError:
         d = {}
     ok = bool(d.get("h")) and bool(tok) and hmac.compare_digest(d["h"], _h(tok)) and int(d.get("exp", 0)) >= time.time()
     if ok or d.get("exp", 0) < time.time():
-        S.set_value(db, KEY, "")  # used or expired: gone
+        S.set_value(db, key, "")  # used or expired: gone
         db.commit()
     return ok
 
 
-def peek(db: Session, tok: str) -> bool:
+def peek(db: Session, tok: str, key: str = KEY) -> bool:
     """Valid and unexpired, without using it up (link-preview bots only GET; the real use is the button's POST)."""
     try:
-        d = json.loads(S.get(db, KEY, "") or "{}")
+        d = json.loads(S.get(db, key, "") or "{}")
     except ValueError:
         return False
     return bool(d.get("h")) and bool(tok) and hmac.compare_digest(d["h"], _h(tok)) and int(d.get("exp", 0)) >= time.time()
+
+
+GUEST_KEY = "guest_pending"
+GUEST_TTL = 3600

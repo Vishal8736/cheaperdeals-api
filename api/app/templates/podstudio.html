@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}POD Designer AI{% endblock %}
+{% block content %}
+<h1 class="display text-2xl font-bold mb-1">POD: Designer AI (high-level design agents)</h1>
+<p class="muted mb-4">Har naye POD design se pehle ye team look chunti hai, baad mein quality jaanchti hai. Ye <b>tumhare apne AI provider</b> se baat karti hai (Assistant page). Koi banaaya hua jawab nahi: provider na ho to builtin rule-based picker chalta hai aur yahan saaf likha aata hai.</p>
+{% include "partials/_podtabs.html" %}
+<div class="panel mb-5"><div class="panel-b">
+  <div class="flex flex-wrap gap-x-6 gap-y-1 text-sm mb-3">
+    <span>Status: {% if ready %}<span class="chip chip-ok">AI team chal rahi hai</span>{% else %}<span class="chip chip-warn">builtin picker</span>{% endif %}</span>
+    <span>Aaj ki AI calls: <b class="num">{{ used }}</b> / {{ cap }}</span>
+  </div>
+  {% if why %}<p class="text-sm mb-3">{{ why }}</p>{% endif %}
+  <form method="post" action="/pod/studio/settings" class="flex flex-wrap items-end gap-3">{{ csrf() }}
+    <label class="text-sm">Designer AI<br><select class="in" name="on"><option value="on" {{ 'selected' if on }}>Chalu</option><option value="off" {{ 'selected' if not on }}>Band</option></select></label>
+    <label class="text-sm">Roz ki max AI calls<br><input class="in" name="cap" value="{{ cap }}" inputmode="numeric" style="width:7rem"></label>
+    <button class="btn btn-primary">Save</button>
+  </form>
+  <p class="help mt-2" style="display:block">Ek design par lagbhag 4 calls lagti hain (Art Director, Colorist, Typographer, Quality Checker). Limit poori hote hi us din ke baaki designs builtin picker se bante hain, kuch rukta nahi.</p>
+</div></div>
+
+<div class="panel mb-5"><div class="panel-h"><h3 class="display text-lg font-bold">Team</h3></div><div class="panel-b">
+  <ul class="space-y-2 text-sm">{% for key,name,does in roles %}<li><b>{{ name }}</b>: {{ does }}</li>{% endfor %}</ul>
+</div></div>
+
+<div class="panel mb-5"><div class="panel-h"><h3 class="display text-lg font-bold">Test brief (kuch banta ya listed nahi hota)</h3></div><div class="panel-b">
+  <form method="post" action="/pod/studio/test" class="flex flex-wrap items-end gap-3">{{ csrf() }}
+    <label class="text-sm">Niche<br><input class="in" name="niche" value="gym motivation"></label>
+    <label class="text-sm">Slogan<br><input class="in" name="text" value="Sweat Now Shine Later"></label>
+    <label class="text-sm">Product<br><select class="in" name="ptype">{% for k,t in types.items() %}<option value="{{ k }}">{{ t.label }}</option>{% endfor %}</select></label>
+    <button class="btn btn-ghost">Team se poochho</button>
+  </form>
+  {% if test %}<div class="mt-3 text-sm"><b>Jawab:</b> slogan <b>{{ test.text }}</b>, style <b>{{ test.style or 'builtin chunega' }}</b>, palette <b>{{ test.palette or 'builtin chunega' }}</b>, mood {{ test.mood or '-' }}.
+    <div class="muted mt-1">{% for r,v in test.who.items() %}{{ r }}: {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}{% if test.note %}<br>{{ test.note }}{% endif %}</div></div>{% endif %}
+</div></div>
+
+<div class="panel"><div class="panel-h"><h3 class="display text-lg font-bold">Haal ke faisle</h3></div>
+  {% if log %}<ul class="feed">{% for e in log %}
+    <li><span class="t">{{ e.at[11:19] }}</span><span class="who">{{ e.ptype or '' }}</span>
+    <span class="min-w-0 break-words">{% if e.check %}Quality: <b>{{ 'ok' if e.check=='ok' else 'reject' }}</b> '{{ e.text }}'{% if e.why %} - {{ e.why }}{% endif %}{% else %}'{{ e.text }}'{% if e.was %} (pehle: {{ e.was }}){% endif %} - {{ e.mode }}{% if e.style %}, {{ e.style }}/{{ e.palette }}, {{ e.mood }}{% endif %}{% if e.note %} - {{ e.note }}{% endif %}{% endif %}</span></li>
+  {% endfor %}</ul>{% else %}<p class="panel-b muted">Abhi koi faisla nahi. Agla POD design banne par yahan dikhega.</p>{% endif %}
+</div>
+{% endblock %}

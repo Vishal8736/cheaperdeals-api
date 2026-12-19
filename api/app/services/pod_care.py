@@ -132,15 +132,25 @@ def waiting_orders(db: Session) -> int:
     return q.count()
 
 
+def _guard(db: Session) -> int:
+    from . import pod_guard
+    try:
+        return pod_guard.fix(db)["hidden"]
+    except Exception:
+        return 0
+
+
 def run(db: Session, rt=None, cfg=None) -> dict:
     if S.get_bool(db, "paused"):
         return {"paused": True}
     from . import catalog as _cat
     _cat.backfill_pod_kind(db)
-    res = {"unstuck": unstick(db), "tagged": tag_types(db), "compacted": compact_designs(db), "hidden": hide_dead(db), "relisted": relist_drafts(db, rt), "alerts_closed": clean_alerts(db), "orders_waiting": waiting_orders(db)}
+    res = {"unstuck": unstick(db), "tagged": tag_types(db), "compacted": compact_designs(db), "hidden": hide_dead(db), "relisted": relist_drafts(db, rt), "alerts_closed": clean_alerts(db), "orders_waiting": waiting_orders(db), "dupes_hidden": _guard(db)}
     S.set_value(db, "pod_care_report", json.dumps({**res, "at": utcnow().isoformat(timespec="seconds")}))
     if res["hidden"]:
         event(db, "podcare", f"{res['hidden']} POD product ({_int(db, 'pod_hide_dead_days', 45)}+ din se bina bikri) shop se hataye gaye (draft; wapas listed kar sakte ho).", "info")
+    if res["dupes_hidden"]:
+        event(db, "podcare", f"Listing Guard: ek hi design {res['dupes_hidden']} baar dobara listed tha, extra copy shop se hata di (draft; pehli wali rakhi).", "ok")
     if res["relisted"]:
         event(db, "podcare", f"{res['relisted']} atke hue POD product website par laga diye.", "ok")
     if res["orders_waiting"]:

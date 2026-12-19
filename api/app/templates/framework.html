@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ v.fw.title }}{% endblock %}
+{% block content %}
+<h1 class="display text-2xl font-bold mb-1">{{ v.fw.title }}</h1>
+<p class="muted mb-2">{{ v.fw.flow }}</p>
+{% if not v.on %}<p class="mb-3"><span class="chip chip-warn">Ye framework abhi OFF hai</span> <a class="underline" href="/business">Business page par ON karo</a></p>{% endif %}
+{% if view_name == 'pod' %}{% include "partials/_podtabs.html" %}
+{% else %}<nav class="flex flex-wrap gap-2 mb-5" aria-label="Sections">
+  <a class="btn btn-sm {{ 'btn-accent' if tab=='workflow' }}" href="/fw/{{ view_name }}">Live workflow</a>
+  <a class="btn btn-sm {{ 'btn-accent' if tab=='agents' }}" href="/fw/{{ view_name }}/agents">Agents</a>
+  {% for label,href in v.fw.manage %}<a class="btn btn-sm btn-ghost" href="{{ href }}">{{ label }}</a>{% endfor %}
+</nav>{% endif %}
+<div hx-get="/partials/fw/{{ view_name }}?tab={{ tab }}" hx-trigger="every 3s" hx-swap="innerHTML" id="fwlive">{% include "partials/_fwlive.html" %}</div>
+{% if tab == 'agents' %}
+<div class="panel mt-5"><div class="panel-h"><h3 class="display text-lg font-bold">Abhi chalao</h3></div><div class="panel-b flex flex-wrap gap-2">
+  {% for j in v.fw.jobs %}<form method="post" action="/fw/{{ view_name }}/run/{{ j }}">{{ csrf() }}<button class="btn btn-sm btn-ghost">{{ j }}</button></form>{% endfor %}
+</div></div>{% endif %}
+{% endblock %}

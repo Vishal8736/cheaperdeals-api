@@ -708,3 +708,16 @@ Request (verbatim, Hindi): fix the gaps in the 17 Dec report; remove all product
 Request: "इसमें जो कमियां हैं उसे फिक्स कर दो … सभी प्रोडक्ट रिमूव कर दो … असिस्टेंट के पास पूरा एक्सेस हो" + "mpc ka use kar ke dashbord aur pura project ko dekho".
 Finding (via the project MCP, read-only): live Printful products had `kind="dropship"`; nothing set `kind="pod"`, so POD reset/relist/care/Store Manager filters matched nothing.
 Fix: `catalog.import_items` sets kind="pod" for pod_printful/pod_printify connections; `catalog.backfill_pod_kind` repairs old rows (at start-up, in pod_care.run, removable/reset_pod and the Store Manager).
+
+## v24.66 — more POD categories, Listing Guard, guest link
+Request (Hinglish): "pod framework me ab bahut se category wise platforms connect kar do jaise wallpaper, divar par lagane wala photo, ya kapada … bade paimane par kaam kare … ak agent add kar do jo sabhi products ka dhyan rakhe taki ak hi design ke baar baar products ka list ho aur koi gadbad na ho … store website ka url chhota aur free ho … control dashboard ka url private ho jab hum kisi ko access de tabhi mile."
+- 15 new product types on the existing Printful/Printify connections (canvas, framed poster, wallpaper, tapestry, blanket, pillow, shower curtain, towel, puzzle, notebook, cap, apron, clock, coaster, desk mat). Catalog words are best guesses with `alt` fallbacks; not verified against the live catalogs. Opt-in on the POD page (defaults unchanged).
+- `pod_guard`: slogan normalised (case/punctuation/the-a-an); blocks a reused slogan before a design is made; pod_care hides extra listings of the same design (keeps oldest, never touches products with orders / manual_override).
+- `/mobileapp/guest`: one-hour one-time link that only opens the private gate (login still needed). The dashboard was already private (secret path, 404 otherwise).
+- Free short domain: cannot be registered from code (no free .com); options given to the owner instead (rename Vercel project / free subdomain).
+
+## v24.67 — AI designer agents + a live-workflow/agents section per framework
+Request (Hinglish): "high level ke ai designer agents add karo aur project ke sabhi frameworks ke ui aise ho ki har framework ke liye dashboard par uske agents ho aur un sabhi automation ke workflow live show kare, pod ke section me pod se related sabhi option ho, aise hi sabhi frameworks ke andar uske full management ke tabs aur subsections" + "koi bhi chij default na ho sab kaam kare".
+- `pod_studio` (Art Director, Colorist, Typographer, Product-fit, Quality Checker) talks to the owner's connected AI provider; ON by default with a daily call cap (150, editable); no provider / cap reached / failed call = the old rule-based picker, and the log says so. A rejected design is deleted and made once more.
+- `/fw/{affiliate|dropship|pod|ebook}` (live workflow step counts, polled every 3 s) and `/fw/{key}/agents` (cards + "run now"); menu entry per framework; POD tab bar got Designer AI, Live workflow, Agents.
+- Not verified against a real model: the prompts and JSON answers were tested with a fake provider only.

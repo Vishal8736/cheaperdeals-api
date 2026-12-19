@@ -32,6 +32,22 @@ PRODUCT_TYPES = {
     "bottle": {"label": "Water bottle (plastic/steel)", "words": ["bottle"], "avoid": ["all-over", "dog", "pet"], "prefer": ["water"], "colors": [], "price": "24.99", "canvas": (2000, 2400), "fill": 0.8},
     "mousepad": {"label": "Mouse pad", "words": ["mouse pad"], "avoid": ["gaming", "xl"], "prefer": ["rectangular"], "colors": [], "price": "17.99", "canvas": (2700, 2250), "fill": 0.9},
     "sticker": {"label": "Sticker", "words": ["sticker"], "avoid": ["roll", "sheet", "magnet"], "prefer": ["kiss", "die"], "colors": [], "price": "4.99", "canvas": (1800, 1800), "fill": 0.92},
+    # v24.66: home / wall / fabric / desk products (catalog words are best guesses; if a supplier has no such product the item says "catalog id nahi mila")
+    "canvas": {"label": "Canvas wall art", "words": ["canvas"], "alt": [["wall", "art"]], "avoid": ["framed", "tote", "bag", "pouch", "kids"], "prefer": ["gallery", "matte"], "colors": [], "price": "39.99", "canvas": (3600, 3000), "fill": 0.92},
+    "framed_poster": {"label": "Framed poster", "words": ["framed", "poster"], "alt": [["framed", "print"]], "avoid": ["canvas", "metal"], "prefer": ["matte", "black"], "colors": [], "price": "34.99", "canvas": (3000, 4000), "fill": 0.9},
+    "wallpaper": {"label": "Wallpaper", "words": ["wallpaper"], "alt": [["wall", "mural"], ["peel", "stick", "wall"]], "avoid": ["sample"], "prefer": ["peel", "removable"], "colors": [], "price": "59.99", "canvas": (4000, 3000), "fill": 0.98},
+    "tapestry": {"label": "Wall tapestry", "words": ["tapestry"], "alt": [], "avoid": ["kids"], "prefer": ["wall"], "colors": [], "price": "29.99", "canvas": (3600, 2700), "fill": 0.96},
+    "blanket": {"label": "Blanket", "words": ["blanket"], "alt": [["throw"]], "avoid": ["baby", "pet", "dog", "kids", "hooded"], "prefer": ["sherpa", "fleece", "velveteen"], "colors": [], "price": "49.99", "canvas": (3600, 2700), "fill": 0.94},
+    "pillow": {"label": "Cushion / pillow", "words": ["pillow"], "alt": [["cushion"]], "avoid": ["case only", "dog", "pet", "neck", "travel"], "prefer": ["square", "throw"], "colors": [], "price": "24.99", "canvas": (3000, 3000), "fill": 0.9},
+    "shower_curtain": {"label": "Shower curtain", "words": ["shower", "curtain"], "alt": [], "avoid": [], "prefer": [], "colors": [], "price": "36.99", "canvas": (3000, 3300), "fill": 0.9},
+    "towel": {"label": "Beach towel", "words": ["towel"], "alt": [], "avoid": ["hand", "kitchen", "tea", "dish", "hooded"], "prefer": ["beach"], "colors": [], "price": "32.99", "canvas": (2700, 3600), "fill": 0.92},
+    "puzzle": {"label": "Jigsaw puzzle", "words": ["puzzle"], "alt": [], "avoid": ["kids"], "prefer": ["252", "500", "1000"], "colors": [], "price": "24.99", "canvas": (3300, 2400), "fill": 0.96},
+    "notebook": {"label": "Notebook", "words": ["notebook"], "alt": [["journal"]], "avoid": ["spiral only"], "prefer": ["hardcover", "softcover"], "colors": [], "price": "17.99", "canvas": (2400, 3000), "fill": 0.88},
+    "cap": {"label": "Cap", "words": ["cap"], "alt": [["hat"]], "avoid": ["case", "kids", "knit", "beanie", "bucket", "embroider"], "prefer": ["dad", "baseball", "snapback"], "colors": ["black", "navy", "white"], "price": "24.99", "canvas": (1500, 800), "fill": 0.9},
+    "apron": {"label": "Apron", "words": ["apron"], "alt": [], "avoid": ["kids"], "prefer": ["all-over", "adjustable"], "colors": [], "price": "26.99", "canvas": (2400, 3000), "fill": 0.86},
+    "clock": {"label": "Wall clock", "words": ["clock"], "alt": [], "avoid": ["alarm"], "prefer": ["wall", "round"], "colors": [], "price": "32.99", "canvas": (2400, 2400), "fill": 0.9},
+    "coaster": {"label": "Coaster", "words": ["coaster"], "alt": [], "avoid": ["set of"], "prefer": ["cork", "round"], "colors": [], "price": "9.99", "canvas": (1800, 1800), "fill": 0.9},
+    "desk_mat": {"label": "Desk mat", "words": ["desk", "mat"], "alt": [["desk", "pad"]], "avoid": [], "prefer": ["large"], "colors": [], "price": "29.99", "canvas": (4200, 2200), "fill": 0.94},
 }
 
 
@@ -39,7 +55,11 @@ def pick_title(items: list[dict], spec: dict, key=lambda x: x) -> Optional[dict]
     """Best catalog entry for a spec: every word present, no avoid word, then most `prefer` words, then shortest title."""
     def t(x):
         return str(key(x)).lower()
-    ok = [x for x in items if all(w in t(x) for w in spec["words"]) and not any(a in t(x) for a in spec["avoid"])]
+    ok = []
+    for words in [spec["words"]] + list(spec.get("alt") or []):  # v24.66: alternative catalog words (e.g. "wallpaper" or "wall mural")
+        ok = [x for x in items if all(w in t(x) for w in words) and not any(a in t(x) for a in spec["avoid"])]
+        if ok:
+            break
     ok.sort(key=lambda x: (-sum(p in t(x) for p in spec["prefer"]), len(t(x))))
     return ok[0] if ok else None
 
@@ -125,7 +145,7 @@ def publish_item(db: Session, rt, cfg, design: Design, conn: Connection, ptype: 
 
 # v24.52: what posting one item usually costs (USD). Printful/Printify charge shipping per order and the real number depends on the country, so these are
 # estimates you can change on the POD page; the shop adds them at checkout (or builds them into the price when pod_ship_mode = free).
-SHIP_DEFAULT = {"tshirt": "4.99", "hoodie": "8.99", "mug": "6.99", "phone_case": "4.99", "poster": "5.99", "tote": "5.49", "bottle": "7.49", "mousepad": "5.49", "sticker": "2.99"}
+SHIP_DEFAULT = {"tshirt": "4.99", "hoodie": "8.99", "mug": "6.99", "phone_case": "4.99", "poster": "5.99", "tote": "5.49", "bottle": "7.49", "mousepad": "5.49", "sticker": "2.99", "canvas": "9.99", "framed_poster": "9.99", "wallpaper": "12.99", "tapestry": "7.99", "blanket": "11.99", "pillow": "6.99", "shower_curtain": "9.99", "towel": "9.99", "puzzle": "6.99", "notebook": "5.99", "cap": "5.99", "apron": "6.99", "clock": "8.99", "coaster": "3.99", "desk_mat": "7.99"}
 
 
 def ship_estimate(db: Session, ptype: str) -> Decimal:

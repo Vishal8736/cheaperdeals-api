@@ -278,7 +278,7 @@ def service_worker():
 @auth.get("/mobileapp", response_class=HTMLResponse)
 def mobileapp_page(request: Request, db: Session = Depends(get_db)):
     """v24.58: install this dashboard on an Android phone as an app (PWA)."""
-    return page(request, db, "mobileapp.html", version=OPS.VERSION, link=request.session.pop("pair_link", ""), days=request.app.state.cfg.remember_days)
+    return page(request, db, "mobileapp.html", version=OPS.VERSION, link=request.session.pop("pair_link", ""), guest=request.session.pop("guest_link", ""), days=request.app.state.cfg.remember_days)
 
 
 @auth.post("/mobileapp/pair", dependencies=[Depends(verify_csrf)])
@@ -290,6 +290,48 @@ def mobileapp_pair(request: Request, db: Session = Depends(get_db)):
         base = "https://" + base[7:]
     request.session["pair_link"] = f"{base}/pair/{pairing.create(db)}"
     return back("/mobileapp")
+
+
+@auth.post("/mobileapp/guest", dependencies=[Depends(verify_csrf)])
+def mobileapp_guest(request: Request, db: Session = Depends(get_db)):
+    """v24.66: a one-hour, one-time link for ANOTHER person. It only opens the private gate (they then still need the username + password + 2FA)."""
+    from ..services import pairing
+    base = str(request.base_url).rstrip("/")
+    if request.app.state.cfg.is_prod and base.startswith("http://"):
+        base = "https://" + base[7:]
+    request.session["guest_link"] = f"{base}/guest/{pairing.create(db, pairing.GUEST_KEY, pairing.GUEST_TTL)}"
+    return back("/mobileapp")
+
+
+@router.get("/guest/{token}", response_class=HTMLResponse)
+def guest_confirm(token: str, db: Session = Depends(get_db)):
+    from html import escape
+    from ..services import pairing
+    if not pairing.peek(db, token, pairing.GUEST_KEY):
+        raise HTTPException(404, "Not Found")
+    return HTMLResponse(f'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Access</title>'
+                        f'<body style="font-family:system-ui;max-width:26rem;margin:15vh auto;padding:0 1rem;text-align:center"><h2>Dashboard login page kholo</h2>'
+                        f'<p>Aage username aur password aapko dene wale se lena hoga.</p>'
+                        f'<form method="post" action="/guest/{escape(token)}"><button style="font-size:1.1rem;padding:.8rem 1.4rem">Aage badho</button></form></body>',
+                        headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer"})
+
+
+@router.post("/guest/{token}")
+def guest_open(token: str, request: Request, db: Session = Depends(get_db)):
+    from fastapi.responses import RedirectResponse
+    from ..gate import COOKIE, cookie_value, slug_for
+    from ..services import pairing
+    app, cfg = request.app, request.app.state.cfg
+    ip = request.client.host if request.client else "unknown"
+    if app.state.limiter.blocked(ip):
+        raise HTTPException(429, "Too many attempts")
+    if not pairing.consume(db, token, pairing.GUEST_KEY):
+        app.state.limiter.fail(ip)
+        raise HTTPException(404, "Not Found")
+    r = RedirectResponse("/login", status_code=303)
+    r.set_cookie(COOKIE, cookie_value(cfg.secret_key, slug_for(cfg.internal_api_key, cfg.admin_gate)), max_age=12 * 3600, httponly=True, samesite="strict", secure=cfg.is_prod, path="/")
+    r.headers["cache-control"] = "no-store"
+    return r
 
 
 @router.get("/pair/{token}", response_class=HTMLResponse)

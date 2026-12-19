@@ -67,10 +67,24 @@ def run(db: Session, rt, cfg) -> dict:
             _note_once(db, "POD: " + res["skipped"])
             break
         text, src = pick[0]
+        from . import pod_guard
+        if pod_guard.used(db, text):  # v24.66: same slogan in other words/case -> skip, never list a design twice
+            res["skipped"] = "duplicate slogan roka (Listing Guard)"
+            continue
         # v24.52: one agent step = ONE product. Pick the product that has the fewest listings so far, design a look that suits it, save it,
         # then put it on every connected supplier store and on our own website.
         t = pick_type(db, types)
-        d = D.make_design(db, niche, text, src, ptype=t)
+        from . import pod_studio as ST
+        sp = ST.plan(db, niche, text, t)  # v24.67: the AI designer team (falls back to the builtin picker when no provider / cap reached)
+        d = D.make_design(db, niche, sp["text"], src, style=sp["style"], palette=sp["palette"], ptype=t)
+        okq, whyq = ST.check(db, d, t)
+        if not okq:
+            ST.note(db, f"Quality Checker ne '{d.text[:50]}' ({t}) wapas bheja: {whyq}. Naya look bana raha hoon.", "warn")
+            db.delete(d)
+            db.flush()
+            d = D.make_design(db, niche, sp["text"], src, ptype=t)
+        if any(v == "ai" for v in sp["who"].values()):
+            ST.note(db, f"AI designer team: '{d.text[:50]}' ({t}) - mood {sp['mood'] or '-'}, style {d.style}, palette {d.palette}.", "ok")
         res["designs"] += 1
         event(db, "pod", f"Design bana: '{text[:70]}' ({PP.PRODUCT_TYPES[t].get('label', t)} ke liye, niche {niche}, source {src}).", "ok")
         for conn in conns:

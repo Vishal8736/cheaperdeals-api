@@ -1,0 +1,21 @@
+{% set labels = {"working":"Chal raha hai","idle":"Taiyaar","waiting":"Abhi chala nahi","error":"Pichli run fail","stuck":"Atka lagta hai"} %}
+{% if tab == 'workflow' %}
+<div class="flex flex-wrap items-center gap-x-6 gap-y-1 mb-3 text-sm"><span class="live-tag">LIVE</span><span><b class="num">{{ v.working }}</b> agent abhi kaam kar rahe</span>{% if v.errors %}<span class="chip chip-bad">{{ v.errors }} agent ko dekho</span>{% endif %}</div>
+<div class="grid gap-3 mb-5" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+  {% for s in v.steps %}<div class="panel" style="{{ 'outline:2px solid var(--accent)' if s.busy }}"><div class="panel-b"><div class="text-xs muted">{{ loop.index }}. {{ s.label }}</div><div class="num text-2xl font-bold">{{ s.n }}</div><div class="text-xs muted">{{ v.names.get(s.agent, s.agent) }}{% if s.busy %} · <b>chal raha</b>{% endif %}</div></div></div>{% endfor %}
+</div>
+{% else %}
+<div class="agent-grid mb-5">
+  {% for c in v.cards %}
+  <div class="agent {{ c.state }}">
+    <div class="nm"><span>{{ c.name }}</span><span class="flex items-center gap-1.5"><span class="pulse"></span><span class="text-xs font-semibold muted">{{ labels[c.state] }}</span></span></div>
+    <div class="text-xs muted mt-1">{{ c.does }}</div>
+    <div class="msg">{% if c.state == 'working' %}Kaam chal raha hai...{% elif c.message %}{{ c.message|truncate(120) }}{% endif %}</div>
+    <div class="st"><span><b>{{ c.runs }}</b> runs/24h</span><span><b>{{ c.processed }}</b> handled</span>{% if c.errors %}<span style="color:var(--bad)"><b>{{ c.errors }}</b> errors</span>{% endif %}<span class="ml-auto">{{ c.when|dt('%H:%M:%S') if c.when else '-' }}</span></div>
+  </div>{% endfor %}
+</div>
+{% endif %}
+<div class="panel"><div class="panel-h"><h3 class="display text-lg font-bold">Is framework me abhi kya ho raha hai</h3><span class="text-xs muted">har 3 second me naya</span></div>
+  {% if v.feed %}<ul class="feed">{% for e in v.feed %}<li class="lv-{{ e.level }}"><span class="t">{{ e.created_at|dt('%H:%M:%S') }}</span><span class="who">{{ v.names.get(e.agent, e.agent) }}</span><span class="min-w-0 break-words">{{ e.message }}{% if e.order_id %} <a class="underline" href="/orders/{{ e.order_id }}">open</a>{% endif %}</span></li>{% endfor %}</ul>
+  {% else %}<p class="panel-b muted">Abhi koi activity nahi. Agent chalte hi yahan dikhegi.</p>{% endif %}
+</div>
