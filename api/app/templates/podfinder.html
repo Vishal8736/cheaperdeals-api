@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}POD Design Finder{% endblock %}
+{% block content %}
+<h1 class="display text-2xl font-bold mb-1">POD: Design Finder (internet se, sirf free-to-use)</h1>
+<p class="muted mb-4">Ye agent internet par sirf wahi designs dhundta hai jinhe unka source khud <b>public domain / CC0</b> bataata hai, product ke hisaab se pasand karta hai (tumhare AI se, warna niche ke shabdon se), bulk me download karta hai aur products par lagata hai. Kisi bhi aur site (Google, Pinterest, Etsy, stock sites) ya kisi brand/character ki tasveer ye <b>kabhi</b> nahi leta.</p>
+{% include "partials/_podtabs.html" %}
+<div class="panel mb-5"><div class="panel-b">
+  <div class="flex flex-wrap gap-x-6 gap-y-1 text-sm mb-3"><span>Taiyaar pool: <b class="num">{{ pool_wall }}</b> wall/kapda, <b class="num">{{ pool_badge }}</b> badge (t-shirt, mug...)</span></div>
+  <form method="post" action="/pod/finder/settings" class="flex flex-wrap items-end gap-3 mb-4">{{ csrf() }}
+    <label class="text-sm">Design Finder<br><select class="in" name="on"><option value="on" {{ 'selected' if on }}>Chalu</option><option value="off" {{ 'selected' if not on }}>Band</option></select></label>
+    <label class="text-sm">Naye designs me internet ka hissa (%)<br><input class="in" name="share" value="{{ share }}" inputmode="numeric" style="width:7rem"></label>
+    <button class="btn btn-primary">Save</button>
+  </form>
+  <form method="post" action="/pod/finder/bulk" class="flex flex-wrap items-end gap-3">{{ csrf() }}
+    <label class="text-sm">Kis product ke liye<br><select class="in" name="group"><option value="wall">Deewar / kapda (canvas, wallpaper, blanket...)</option><option value="badge">Gol badge (t-shirt, mug, cap, clock...)</option></select></label>
+    <label class="text-sm">Niche / shabd (optional)<br><input class="in" name="niche" placeholder="jaise: birds"></label>
+    <label class="text-sm">Kitne<br><input class="in" name="count" value="10" inputmode="numeric" style="width:5rem"></label>
+    <button class="btn btn-accent">Bulk download</button>
+  </form>
+  <p class="help mt-2" style="display:block">Ek baar me max 20. Pool ke designs jab kisi product par lagte hain tabhi roz ki design limit me ginte hain. Internet sirf Render server (online) par chalta hai.</p>
+</div></div>
+<div class="panel mb-5"><div class="panel-h"><h3 class="display text-lg font-bold">Sources (sirf ye teen)</h3></div><div class="panel-b"><ul class="text-sm space-y-1">{% for k,name,lic in sources %}<li><b>{{ name }}</b>: {{ lic }}</li>{% endfor %}</ul>
+<p class="text-sm muted mt-2">Skip hote hain: brand/character/celebrity naam, portrait, nudity, hate symbols. Phir bhi kisi purani painting me koi trademark ho sakta hai, isliye neeche har design ka source link hai: shak ho to dekh lo aur hata do.</p></div></div>
+<div class="panel"><div class="panel-h"><h3 class="display text-lg font-bold">Kahan se aaya (pichhle 40)</h3></div>
+  {% if log %}<ul class="feed">{% for e in log %}<li><span class="t">{{ e.at[5:16] }}</span><span class="who">{{ e.source }}</span><span class="min-w-0 break-words">{{ e.title }}{% if e.by %} - {{ e.by }}{% endif %} · {{ e.license }}{% if e.page %} · <a class="underline" href="{{ e.page }}" rel="noopener noreferrer" target="_blank">source</a>{% endif %}</span></li>{% endfor %}</ul>
+  {% else %}<p class="panel-b muted">Abhi koi design nahi aaya.</p>{% endif %}
+</div>
+{% endblock %}

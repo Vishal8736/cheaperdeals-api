@@ -35,7 +35,9 @@ def used(db: Session, text: str) -> bool:
 
 
 def _listing_key(p: Product) -> str:
-    return f"{p.supplier_connection_id}:{p.supplier_product_id or p.sku}"
+    """One supplier product = one listing. Printful/Printify store each colour/size as '<product id>:<variant id>', so only the part before ':' identifies the product
+    (v24.69: v24.66 used the whole string and treated every size/colour as a separate repeat of the design)."""
+    return f"{p.supplier_connection_id}:{(p.supplier_product_id or p.sku or str(p.id)).split(':')[0]}"
 
 
 def scan(db: Session) -> list[dict]:
@@ -56,7 +58,21 @@ def scan(db: Session) -> list[dict]:
     return out
 
 
+def restore_variants(db: Session) -> int:
+    """v24.69: bring back colour/size variants the v24.66 guard hid by mistake: a plain hidden (draft, inactive) POD row whose sibling variant of the same supplier
+    product is on the shop. Rows hidden for stock/price/manual reasons are left alone."""
+    live = {_listing_key(p) for p in db.query(Product).filter(Product.kind == "pod", Product.active.is_(True), Product.listing_status == "listed").all()}
+    n = 0
+    for p in db.query(Product).filter(Product.kind == "pod", Product.active.is_(False), Product.listing_status == "draft", Product.auto_hidden.is_(False), Product.manual_override.is_(False)).all():
+        if not p.hidden_reason and _listing_key(p) in live and p.supplier_product_id and ":" in p.supplier_product_id:
+            p.listing_status, p.active = "listed", True
+            n += 1
+    db.flush()
+    return n
+
+
 def fix(db: Session, limit: int = 200) -> dict:
+    restored = restore_variants(db)
     used_ids = {r[0] for r in db.query(OrderItem.product_id).filter(OrderItem.product_id.isnot(None)).distinct().all()}
     groups = scan(db)
     hidden = kept = 0
@@ -70,7 +86,7 @@ def fix(db: Session, limit: int = 200) -> dict:
                 continue
             if hidden >= limit:
                 break
-            p.listing_status, p.active = "draft", False
+            p.listing_status, p.active, p.hidden_reason = "draft", False, "listing_guard"
             hidden += 1
     db.flush()
-    return {"groups": len(groups), "hidden": hidden, "kept": kept}
+    return {"groups": len(groups), "hidden": hidden, "kept": kept, "restored": restored}

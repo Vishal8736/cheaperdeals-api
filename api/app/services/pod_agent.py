@@ -39,7 +39,8 @@ def run(db: Session, rt, cfg) -> dict:
         return {"designs": 0, "products": 0, "errors": 0, "skipped": f"rate limit pause {int(cool)}s", "cooling": int(cool)}
     c = D.config(db)
     day = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
-    made_today = db.query(Design).filter(Design.created_at >= day).count()
+    unused_found = db.query(Design.id).filter(Design.source == "found", ~Design.id.in_(db.query(PodItem.design_id).filter(PodItem.design_id.isnot(None)))).subquery()
+    made_today = db.query(Design).filter(Design.created_at >= day, ~Design.id.in_(db.query(unused_found.c.id))).count()  # v24.68: pool pictures count when they are used
     res = {"designs": 0, "products": 0, "errors": 0, "skipped": ""}
     # v24.51: a few failed items are retried on every run (not the ones that can never work: product not in the catalog, no public link ...)
     res["retried"] = retry_errors(db, rt, cfg, 3)
@@ -61,6 +62,19 @@ def run(db: Session, rt, cfg) -> dict:
             res["skipped"] = "supplier ne rate limit lagaya, baaki designs agli baar"
             break
         niche = trend_niche if (trend_niche and i == 0) else c["niches"][(db.query(Design).count()) % len(c["niches"])]
+        from . import pod_finder as FD
+        if FD.use_found(db, made_today + i + 1):
+            t0 = pick_type(db, types)  # v24.68: a public-domain picture found on the internet instead of a made design (every other design by default)
+            fd = FD.next_design(db, niche, t0)
+            if fd is not None:
+                res["designs"] += 1
+                event(db, "podfinder", f"Internet se mila: '{fd.text[:70]}' ({fd.palette}) {PP.PRODUCT_TYPES[t0].get('label', t0)} ke liye.", "ok")
+                for conn in conns:
+                    it = PP.publish_item(db, rt, cfg, fd, conn, t0)
+                    res["products"] += 1 if it.status in ("created", "listed") else 0
+                    res["errors"] += 1 if it.status == "error" else 0
+                db.commit()
+                continue
         pick = D.slogans(db, niche, 1)
         if not pick:
             res["skipped"] = f"'{niche}' ke naye slogans khatam (AI model jodo ya niche badlo)"

@@ -46,6 +46,14 @@ def _split_name(name: str) -> tuple[str, str]:
     return (parts[0] if parts else "-", parts[1] if len(parts) > 1 else "-")
 
 
+def _join_title(product: str, variant: str) -> str:
+    """'<product> - <variant>' but not when the variant name already starts with the product name (Printful: 'X - T-shirt / Tan / XS') - that doubled the title on the shop."""
+    product, variant = (product or "").strip(), (variant or "").strip()
+    if not variant or variant.lower().startswith(product.lower()):
+        return (variant or product)[:250]
+    return f"{product} - {variant}"[:250]
+
+
 class PrintfulSupplier:
     name = "printful"
     supports_lookup = True
@@ -130,7 +138,7 @@ class PrintfulSupplier:
                 if not v.get("id"):
                     continue
                 cost = self.base_cost(v)
-                out.append(CatalogItem(supplier_product_id=f"{sp['id']}:{v['id']}", vid=str(v["id"]), title=f"{sp.get('name', '')} - {v.get('name', '')}"[:250],
+                out.append(CatalogItem(supplier_product_id=f"{sp['id']}:{v['id']}", vid=str(v["id"]), title=_join_title(sp.get('name', ''), v.get('name', '')),
                                        cost=cost, stock=999 if v.get("availability_status", "active") in ("active", "") else 0, sku=str(v.get("sku") or ""),
                                        image_url=str(sp.get("thumbnail_url") or ""), description="", category="Print on demand"))
         return out
@@ -242,7 +250,7 @@ class PrintifySupplier:
             for v in p.get("variants") or []:
                 if not v.get("is_enabled", True) or v.get("cost") is None:
                     continue
-                out.append(CatalogItem(supplier_product_id=f"{p['id']}:{v['id']}", vid=f"{p['id']}:{v['id']}", title=f"{p.get('title', '')} - {v.get('title', '')}"[:250],
+                out.append(CatalogItem(supplier_product_id=f"{p['id']}:{v['id']}", vid=f"{p['id']}:{v['id']}", title=_join_title(p.get('title', ''), v.get('title', '')),
                                        cost=(Decimal(str(v["cost"])) / 100).quantize(Decimal("0.01")), stock=999 if v.get("is_available", True) else 0,
                                        sku=str(v.get("sku") or ""), image_url=str(img or ""), description=str(p.get("description") or "")[:600], category="Print on demand"))
         return out

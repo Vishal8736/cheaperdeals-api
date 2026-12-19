@@ -90,3 +90,24 @@ def test_guest_link_opens_only_the_gate(tmp_path):
         assert r.status_code == 303 and r.headers["location"] == "/login" and "cd_gate" in r.headers.get("set-cookie", "")
         assert guest.get("/mobileapp", follow_redirects=False).status_code != 200  # the gate is open, but there is NO login
         assert guest.post(f"/guest/{t}", follow_redirects=False).status_code == 404  # one time only
+
+
+def test_guard_never_treats_colour_size_variants_as_repeats_and_restores_hidden_ones(db):
+    """v24.69: live data lost 200 variants because 'supplier_product_id' is '<product>:<variant>' for Printful/Printify."""
+    tees = [_p(db, i, f"Dogs Make Me Happy - T-shirt / Tan / {s}", f"900:{i}") for i, s in enumerate(("XS", "S", "M", "L"), start=10)]
+    assert pod_guard.scan(db) == [] and pod_guard.fix(db)["hidden"] == 0
+    # variants hidden by the old guard (plain draft + inactive, no reason) come back because a sibling is on the shop
+    for p in tees[1:]:
+        p.listing_status, p.active = "draft", False
+    db.flush()
+    r = pod_guard.fix(db)
+    assert r["restored"] == 3 and all(p.active and p.listing_status == "listed" for p in tees)
+    # a real second listing of the same design is still hidden, with a reason, and is NOT brought back
+    dup = _p(db, 30, "Dogs Make Me Happy - Mug / White", "777:1")
+    dup2 = _p(db, 31, "Dogs Make Me Happy - Mug / White 15", "777:2")
+    r = pod_guard.fix(db)
+    assert r["hidden"] == 2 and dup.hidden_reason == "listing_guard" and not dup.active and not dup2.active
+    assert pod_guard.fix(db)["restored"] == 0 and not dup.active  # no flip-flop
+    # a variant hidden for another reason stays hidden
+    why = _p(db, 40, "Dogs Make Me Happy - T-shirt / Tan / XXL", "900:99", listing_status="draft", active=False, hidden_reason="stock gone")
+    assert pod_guard.fix(db)["restored"] == 0 and not why.active

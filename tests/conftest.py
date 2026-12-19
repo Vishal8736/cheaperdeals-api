@@ -102,3 +102,14 @@ def _no_cj_pacing(monkeypatch):
     """The real CJ connector keeps 1 second between calls; tests must not wait for it."""
     from app.connectors import cj
     monkeypatch.setattr(cj, "MIN_GAP", 0.0)
+
+
+@pytest.fixture(autouse=True)
+def _no_design_finder_network(monkeypatch):
+    """v24.68: the Design Finder must never reach the real internet from a test (tests that want it monkeypatch the search functions)."""
+    from app.services import pod_finder
+
+    def _blocked(*a, **k):
+        raise RuntimeError("network off in tests")
+    monkeypatch.setattr(pod_finder, "_get_json", _blocked)
+    monkeypatch.setattr(pod_finder, "_get_bytes", _blocked)

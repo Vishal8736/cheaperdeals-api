@@ -68,7 +68,7 @@ def job_allowed(db: Session, job: str) -> bool:
 def nav_hide(db: Session) -> list[str]:
     hide = set() if sells(db) else set(DROPSHIP_NAV)
     if not is_on(db, "pod"):
-        hide |= {"pod", "pod_designs", "pod_listings", "pod_settings", "pod_care", "podmanager", "pod_studio", "fw_pod"}
+        hide |= {"pod", "pod_designs", "pod_listings", "pod_settings", "pod_care", "podmanager", "pod_studio", "pod_finder", "fw_pod"}
     if not is_on(db, "affiliate"):
         hide |= {"earnings", "fw_affiliate"}
     if not is_on(db, "ebook"):

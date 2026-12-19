@@ -122,6 +122,25 @@ def clean_alerts(db: Session) -> int:
         if key.isdigit() and (int(key) in listed or int(key) not in existing):
             a.resolved = True
             n += 1
+    from . import mode as _mode
+    if not _mode.is_on(db, "dropship"):  # v24.68: "CJ wallet low" means nothing while dropshipping is OFF
+        for a in db.query(Alert).filter(Alert.resolved.is_(False), Alert.source == "supplier", Alert.message.like("CJ wallet mein sirf%")).all():
+            a.resolved = True
+            n += 1
+    return n
+
+
+_DOUBLE = __import__("re").compile(r"^(?P<a>.+?) - (?P=a)(?P<rest> / .*)?$")
+
+
+def repair_titles(db: Session) -> int:
+    """v24.68: titles doubled by the old Printful connector ('X - T-shirt - X - T-shirt / Tan / XS') become 'X - T-shirt / Tan / XS'."""
+    n = 0
+    for p in db.query(Product).filter(Product.kind == "pod", Product.title.like("% - %")).all():
+        m = _DOUBLE.match(p.title)
+        if m:
+            p.title = (m.group("a") + (m.group("rest") or ""))[:255]
+            n += 1
     return n
 
 
@@ -145,7 +164,7 @@ def run(db: Session, rt=None, cfg=None) -> dict:
         return {"paused": True}
     from . import catalog as _cat
     _cat.backfill_pod_kind(db)
-    res = {"unstuck": unstick(db), "tagged": tag_types(db), "compacted": compact_designs(db), "hidden": hide_dead(db), "relisted": relist_drafts(db, rt), "alerts_closed": clean_alerts(db), "orders_waiting": waiting_orders(db), "dupes_hidden": _guard(db)}
+    res = {"unstuck": unstick(db), "tagged": tag_types(db), "compacted": compact_designs(db), "hidden": hide_dead(db), "relisted": relist_drafts(db, rt), "alerts_closed": clean_alerts(db), "orders_waiting": waiting_orders(db), "dupes_hidden": _guard(db), "titles_fixed": repair_titles(db)}
     S.set_value(db, "pod_care_report", json.dumps({**res, "at": utcnow().isoformat(timespec="seconds")}))
     if res["hidden"]:
         event(db, "podcare", f"{res['hidden']} POD product ({_int(db, 'pod_hide_dead_days', 45)}+ din se bina bikri) shop se hataye gaye (draft; wapas listed kar sakte ho).", "info")

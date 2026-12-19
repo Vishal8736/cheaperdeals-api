@@ -721,3 +721,14 @@ Request (Hinglish): "high level ke ai designer agents add karo aur project ke sa
 - `pod_studio` (Art Director, Colorist, Typographer, Product-fit, Quality Checker) talks to the owner's connected AI provider; ON by default with a daily call cap (150, editable); no provider / cap reached / failed call = the old rule-based picker, and the log says so. A rejected design is deleted and made once more.
 - `/fw/{affiliate|dropship|pod|ebook}` (live workflow step counts, polled every 3 s) and `/fw/{key}/agents` (cards + "run now"); menu entry per framework; POD tab bar got Designer AI, Live workflow, Agents.
 - Not verified against a real model: the prompts and JSON answers were tested with a fake provider only.
+
+## v24.68 — Design Finder (public-domain only) + fixes found in the live review
+Request (Hinglish): "ak agent add kar do jo internet se search kar ke pasand kar ke designs ko download kare bulk me, uska bhi use kare, product ke hisaab se search kare".
+- Declined the open version (downloading any design from the internet to print and sell = copyright/trademark infringement, risks the Printful account). Built the legal version: `pod_finder` takes only works the SOURCE marks public domain / CC0 (Met Open Access, Art Institute of Chicago, Openverse cc0+pdm illustration/digitised artwork); brand/character/celebrity names (same BLOCKED list), portraits, nudity and hate symbols are skipped; every pick is logged with source, licence and link. Choice = connected AI model, else niche-word match. Wall/fabric products get the full picture, round-badge products (tee, mug, cap...) a circular crop. 50 % of new designs by default (editable), bulk button (max 20), pool pictures count against the daily design cap only once used.
+- Live review fixes: Printful titles were doubled ("X - T-shirt - X - T-shirt / Tan / XS") → fixed at import and repaired on existing products by POD Care; "CJ wallet low" alerts auto-close while dropship is OFF.
+- Not done (not confirmed by the owner): a cap on video/ads drafts.
+- The three search APIs were NOT called from this sandbox (blocked network); only tested with a fake network. First real run happens on Render.
+
+## v24.69 — Listing Guard bug found on the live system
+Request: "latest update aane ke baad is project me kya kya hua hai pura batao" → live MCP check showed Listing Guard (v24.66) hid 200 of 278 POD rows in one run ("ek hi design 200 baar dobara listed").
+Cause: the guard keyed listings by the whole `supplier_product_id`, which for Printful/Printify is "<product id>:<variant id>", so every colour/size looked like a separate listing of the same design. Fix: key = connection + the part before ":"; guard-hidden rows now carry hidden_reason="listing_guard"; `restore_variants` re-lists plain hidden (draft+inactive, no reason, not auto_hidden, not manual) variants whose sibling is on the shop. Lesson: my fixture used one supplier_product_id for all variants, unlike the real connector.
