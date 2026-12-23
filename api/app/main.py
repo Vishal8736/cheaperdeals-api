@@ -50,7 +50,12 @@ def create_app(cfg: Config | None = None, runtime: Runtime | None = None) -> Fas
     _restore_msg = _ops.apply_pending_restore(cfg)  # v24: a staged restore swaps the file in here, BEFORE anything opens it
     if _restore_msg:
         logging.getLogger("cheapedeal").warning(_restore_msg)
+    from .services import db_snapshot as _snap
+    _snap.restore_if_missing(cfg.database_url, cfg.secret_key)  # v24.76: fresh Render disk -> bring the last Vercel Blob snapshot back
     database = Database(cfg.database_url)
+    if database.fallback_reason:
+        _snap.restore_if_missing(database.url, cfg.secret_key)
+        database = Database(database.url)
     from .services import diag as _diag
     mcp_holder: dict = {}  # filled in below, after app.state.rt/database/cfg exist; lifespan reads it as a closure
 
@@ -79,7 +84,9 @@ def create_app(cfg: Config | None = None, runtime: Runtime | None = None) -> Fas
             if "sync-only" not in str(_e):
                 log.warning("POD one-time reset skipped: %s", _e)
         _diag.install(database, cfg.app_env)
-        log.info("App start: env=%s, database=%s", cfg.app_env, "postgres" if cfg.database_url.startswith("postgres") else "sqlite")
+        log.info("App start: env=%s, database=%s", cfg.app_env, "postgres" if cfg.database_url.startswith("postgres") and not database.fallback_reason else "sqlite")
+        if cfg.app_env != "test":
+            _snap.start_loop(getattr(database, "url", cfg.database_url) if database.fallback_reason else cfg.database_url, cfg.secret_key)
         from contextlib import AsyncExitStack
         mcp_stack = AsyncExitStack()
         if mcp_holder.get("mcp") is not None:  # v24.25: the MCP sub-app's own session manager must run inside OUR lifespan
@@ -332,6 +339,8 @@ def create_app(cfg: Config | None = None, runtime: Runtime | None = None) -> Fas
         except Exception as e:
             return JSONResponse({"ok": False, "db": str(e)[:100], "version": VERSION}, status_code=503)  # v24.76: version even when the DB is down, so the launcher can tell the new code is live
         out = {"ok": True, "version": VERSION}
+        if database.fallback_reason:
+            out["db_fallback"] = database.fallback_reason  # v24.76: Postgres was down at start-up; running on local SQLite
         if schema:
             import time as _t
             if _t.time() - _schema_cache["at"] > 300:

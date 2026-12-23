@@ -908,7 +908,7 @@ def auto_sync(session_factory, wait_s: int = 15) -> str:
         if not rv:
             # v24.76: a server that stays dead (database down, crash loop) must still get the new code - otherwise the fix can never reach it.
             # Push at most every 6 hours so a slow build is not restarted again and again.
-            if _recently(db, "unreach_push_ts"):
+            if _recently(db, "unreach_push_ts") and S.get(db, "host_pushed_hash", "") == gitpush.fingerprint():  # new code since the last push -> never wait
                 log.info("auto-sync: Render server jawab nahi de raha, code kuch der pehle hi bheja tha - intezaar", extra={"cat": "launch"})
                 return "server unreachable"
             S.set_value(db, "unreach_push_ts", str(time.time()))

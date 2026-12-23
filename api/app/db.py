@@ -96,9 +96,29 @@ def make_engine(url: str) -> Engine:
     return create_engine(url)
 
 
+FALLBACK_URL = "sqlite:///./cheapedeal-fallback.db"
+
+
 class Database:
+    fallback_reason = ""  # v24.76: set when the configured Postgres was unreachable at start-up and a local SQLite file is used instead
+
     def __init__(self, url: str):
-        self.engine = make_engine(url)
+        self.url = url
+        try:
+            self.engine = make_engine(url)
+            if self.engine.dialect.name == "postgresql":
+                with self.engine.connect() as c:  # fail NOW (not on the first customer request)
+                    c.execute(text("SELECT 1"))
+        except Exception as e:
+            import logging
+            import os
+
+            if not normalise_url(url).startswith("postgresql") or os.getenv("DB_NO_FALLBACK") == "1":
+                raise
+            self.fallback_reason = f"{type(e).__name__}: {str(e).strip().splitlines()[0][:140] if str(e).strip() else ''}"
+            logging.getLogger("cheapedeal").error("DATABASE_URL (postgres) unreachable - using local SQLite instead. %s", self.fallback_reason)
+            self.url = os.getenv("FALLBACK_DB_URL", FALLBACK_URL)
+            self.engine = make_engine(self.url)
         self.SessionLocal = sessionmaker(bind=self.engine, expire_on_commit=False, autoflush=False)
 
     def create_all(self) -> None:

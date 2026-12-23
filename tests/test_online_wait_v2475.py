@@ -118,3 +118,62 @@ def test_dead_server_still_gets_new_code_and_503_names_version(monkeypatch):
         def get(self, *a, **k): return R()
     monkeypatch.setattr(launch.C, "client", lambda: Cl())
     assert launch.remote_version("https://x.onrender.com", tries=1) == VERSION
+
+
+def test_set_database_builds_url_and_finds_region(monkeypatch):
+    import importlib.util, os
+    spec = importlib.util.spec_from_file_location("set_database", os.path.join(os.path.dirname(__file__), "..", "scripts", "set_database.py"))
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    u = m.build("abc", "p$$&&/x", "aws-0-ap-south-1.pooler.supabase.com")
+    assert u == "postgresql://postgres.abc:p%24%24%26%26%2Fx@aws-0-ap-south-1.pooler.supabase.com:5432/postgres?sslmode=require"
+    monkeypatch.setattr(m, "try_host", lambda ref, pw, h: "" if h == "aws-1-eu-west-2.pooler.supabase.com" else "Tenant or user not found")
+    assert m.find("abc", "pw")[0] == "aws-1-eu-west-2.pooler.supabase.com"
+    monkeypatch.setattr(m, "try_host", lambda ref, pw, h: "password authentication failed")
+    host, err = m.find("abc", "pw")
+    assert host == "" and "password" in err
+    monkeypatch.setattr(m, "try_host", lambda ref, pw, h: "Tenant or user not found")
+    assert m.find("abc", "pw")[0] == ""
+
+
+def test_dead_postgres_falls_back_to_sqlite(tmp_path, monkeypatch):
+    from app.db import Database
+    monkeypatch.setenv("FALLBACK_DB_URL", f"sqlite:///{tmp_path}/fb.db")
+    d = Database("postgresql://u:p@127.0.0.1:1/db?connect_timeout=2")
+    assert d.fallback_reason and d.engine.dialect.name == "sqlite"
+    d.create_all()
+    monkeypatch.setenv("DB_NO_FALLBACK", "1")
+    import pytest
+    with pytest.raises(Exception):
+        Database("postgresql://u:p@127.0.0.1:1/db?connect_timeout=2")
+
+
+def test_snapshot_roundtrip_with_mock_blob(tmp_path, monkeypatch):
+    import httpx, sqlite3
+    from app.services import db_snapshot as sn
+    monkeypatch.setenv("BLOB_READ_WRITE_TOKEN", "t")
+    path = tmp_path / "a.db"
+    c = sqlite3.connect(path); c.execute("create table t(x)"); c.executemany("insert into t values(?)", [(i,) for i in range(2000)]); c.commit(); c.close()
+    url, secret, store = f"sqlite:///{path}", "k" * 32, {}
+
+    def handler(req: httpx.Request):
+        if req.method == "PUT":
+            store["blob"] = req.content
+            return httpx.Response(200, json={"url": "https://x/blob"})
+        if req.url.host == "blob.vercel-storage.com":
+            return httpx.Response(200, json={"blobs": [{"pathname": sn.NAME, "url": "https://x/blob", "uploadedAt": "2026"}]})
+        return httpx.Response(200, content=store["blob"])
+    cl = httpx.Client(transport=httpx.MockTransport(handler))
+    st = {}
+    assert sn.snapshot_once(url, secret, st, cl) == "saved" and sn.snapshot_once(url, secret, st, cl) == "unchanged"
+    assert b"SQLite format" not in store["blob"]  # encrypted
+    path.unlink()
+    assert sn.restore_if_missing(url, secret, cl) == "restored"
+    assert sqlite3.connect(path).execute("select count(*) from t").fetchone()[0] == 2000
+    assert sn.restore_if_missing(url, secret, cl) == "local file present"
+
+
+def test_dead_server_push_guard_only_blocks_identical_code():
+    import inspect
+    from app.services import launch
+    src = inspect.getsource(launch.auto_sync)
+    assert '_recently(db, "unreach_push_ts") and S.get(db, "host_pushed_hash", "") == gitpush.fingerprint()' in src
