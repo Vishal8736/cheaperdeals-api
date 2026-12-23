@@ -275,6 +275,14 @@ def _render_motif(m, text: str) -> bytes:
     return PA.render(m[0], m[1], m[2], text)
 
 
+def _types(db: Session) -> list[str]:
+    """v24.70: every product type is ticked by default - a blank/missing setting means ALL types (a type is left out only when the owner ticks a subset)."""
+    from .pod_publish import PRODUCT_TYPES
+    raw = [x.strip() for x in S.get(db, "pod_types", "").split(",") if x.strip()]
+    got = [x for x in raw if x in PRODUCT_TYPES]
+    return got or list(PRODUCT_TYPES)
+
+
 def config(db: Session) -> dict:
     """v24.24: "Niches" ko khali chhodna ab ek asli, supported zero-input mode hai - pehle khali save karne par
     sirf "positive" ek hi niche par atak jaata tha (kws or ["positive"]), ye apne aap mein ek bug tha. Ab khali ho
@@ -282,6 +290,6 @@ def config(db: Session) -> dict:
     (trends.trending_niche) ko YouTube ke category-to-niche map mein se koi bhi niche chunne ki poori azaadi mile -
     pehle wo sirf tumhari haath se typed list mein se hi chun sakta tha."""
     kws = [x.strip().lower() for x in S.get(db, "pod_niches", "").split(",") if x.strip()]
-    return {"niches": kws or sorted(NICHES), "types": [x.strip() for x in S.get(db, "pod_types", "tshirt,mug,phone_case").split(",") if x.strip()],
+    return {"niches": kws or sorted(NICHES), "types": _types(db),
             "daily": max(1, min(30, int(S.get(db, "pod_daily", "4") or 4))), "batch": max(1, min(5, int(S.get(db, "pod_batch", "2") or 2))),
             "markup": S.get_decimal(db, "pod_markup") if S.get(db, "pod_markup", "") else __import__("decimal").Decimal("2.2")}

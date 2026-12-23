@@ -91,7 +91,8 @@ def test_designs_are_dropped_and_drawn_again_identically(db):
 
 def _pod(db, sku, title, cat="Misc", age=60, **kw):
     p = Product(store_product_id=sku, sku=sku, title=title, selling_price=Decimal("20"), supplier_price=Decimal("8"), stock=5, kind="pod", category=cat,
-                listing_status="listed", active=True, listed_at=utcnow() - timedelta(days=age), **kw)
+                listing_status="listed", active=True, listed_at=utcnow() - timedelta(days=age), supplier_connection_id=1, supplier_product_id=f"p{sku}:1",
+                description="A nice product", image_url="https://x.example/shop/mockup/t/mug.jpg", **kw)
     db.add(p)
     db.flush()
     return p

@@ -33,19 +33,50 @@ def normalise_url(url: str) -> str:
     return url
 
 
+def ipv4_args(url: str) -> dict:
+    """v24.76: Render cannot reach IPv6 ("Network is unreachable"). If the database host has an IPv4 address, hand it to libpq as
+    `hostaddr` (the host name is still used for TLS), so it never tries the IPv6 one. No IPv4 / lookup fails = empty (unchanged)."""
+    import os
+    import socket
+    from sqlalchemy.engine import make_url
+
+    if os.environ.get("DB_FORCE_IPV4", "1") in ("0", "false", "no"):
+        return {}
+    try:
+        host = make_url(url).host
+        if not host or re.fullmatch(r"[0-9.]+|[0-9a-fA-F:]+", host):
+            return {}
+        for fam, _, _, _, addr in socket.getaddrinfo(host, None, socket.AF_INET, socket.SOCK_STREAM):
+            return {"hostaddr": addr[0]}
+    except Exception:
+        pass
+    return {}
+
+
 def make_engine(url: str) -> Engine:
     url = normalise_url(url)
     if url.startswith("postgresql"):
-        bootstrap = create_engine(url, pool_pre_ping=True)
+        v4 = {} if "supabase." in url or "pooler" in url else ipv4_args(url)  # pooler/Supabase hosts are IPv4 already; hostaddr would break their TLS/tenant routing
+        bootstrap = create_engine(url, pool_pre_ping=True, connect_args=dict(v4))
         with bootstrap.begin() as c:
             c.execute(text(f"CREATE SCHEMA IF NOT EXISTS {SCHEMA}"))
         bootstrap.dispose()
-        return create_engine(
+        eng = create_engine(
             url,
             pool_pre_ping=True,
             pool_recycle=240,  # v24.55: Neon closes idle connections after a few minutes; never reuse an old one
-            connect_args={"options": f"-c search_path={SCHEMA}"},
+            connect_args=dict(v4),
         )
+        from sqlalchemy import event
+
+        @event.listens_for(eng, "connect")
+        def _search_path(dbapi_conn, _):  # v24.76: SET instead of the `options` start-up parameter, so poolers (Supabase, Neon -pooler) work too
+            cur = dbapi_conn.cursor()
+            cur.execute(f"SET search_path TO {SCHEMA}")
+            cur.close()
+            dbapi_conn.commit()
+
+        return eng
     if url.startswith("sqlite"):
         from sqlalchemy import event
 

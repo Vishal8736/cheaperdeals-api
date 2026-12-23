@@ -13,8 +13,8 @@ from app.services import autocatalog, pod_art as A, pod_care
 
 
 def _prod(db, **kw):
-    d = dict(store_product_id=f"draft-{kw.get('sku', 'x')}", sku="x", title="Tee", supplier_vid="77", supplier_price=Decimal("9.50"), selling_price=Decimal("24.99"),
-             kind="pod", listing_status="draft", stock=0)
+    d = dict(store_product_id=f"draft-{kw.get('sku', 'x')}", sku="x", title="Tee Shirt", supplier_vid="77", supplier_price=Decimal("9.50"), selling_price=Decimal("24.99"),
+             kind="pod", listing_status="draft", stock=0, supplier_connection_id=1, supplier_product_id="9:1", description="Soft tee", image_url="https://x.example/p.jpg")
     d.update(kw)
     p = Product(**d)
     db.add(p)

@@ -72,9 +72,28 @@ def sellable(db: Session):
                                     Product.stock > 0, Product.selling_price > 0)
 
 
+COLOUR_HEX = {"black": "1F2430", "white": "F7F7F7", "navy": "1B2A49", "tan": "D2B48C", "red": "C0392B", "royal": "2B50AA", "forest": "2D5A3D", "grey": "8E949B", "gray": "8E949B",
+              "sport grey": "A9ADB3", "heather": "9AA0A6", "olive": "6B7A3A", "mustard": "D9A521", "maroon": "6D1F2F", "pink": "E8A0BF", "sand": "E0D3B8", "natural": "EDE6D6", "light blue": "A9C8E8", "purple": "5B3F8C", "orange": "E67E22"}
+
+
+def colour_hex(name: str) -> str:
+    n = (name or "").strip().lower()
+    return COLOUR_HEX.get(n) or next((v for k, v in COLOUR_HEX.items() if k in n), "")
+
+
+def bullets(p: Product) -> list[str]:
+    """v24.71: 3-5 short feature lines for the product page, taken from the real description text (nothing invented)."""
+    import re
+    parts = [x.strip(" -*.") for x in re.split(r"[\n]+|(?<=[.!?])\s+", p.description or "") if len(x.strip(" -*.")) > 8]
+    return [x[:110] for x in parts[:5]]
+
+
 def _item(p: Product) -> dict:
     d = {"id": p.id, "title": p.title, "price_usd": str(money(p.selling_price)), "image": p.image_url, "category": p.category or "",
          "description": (p.description or "")[:600], "stock": min(int(p.stock), 20)}
+    if p.kind == "pod":
+        d["bullets"] = bullets(p)
+        d["delivery"] = "Made to order. Usually ships in 2-5 business days, delivery 5-12 business days (US)."
     if p.kind == "affiliate":  # no cart for these: the page shows "Buy at <merchant>" and opens our tracked /shop/go link
         d.update({"affiliate": True, "merchant": p.merchant or "partner", "go": f"/shop/go/{p.id}"})
     return d
@@ -103,10 +122,13 @@ def group_variants(rows: list[tuple[Product, dict]], db: Session) -> list[dict]:
         if p.kind != "pod" or not p.supplier_product_id or " / " not in p.title:
             out.append(item)
             continue
-        key = (p.supplier_connection_id, p.supplier_product_id)
+        key = (p.supplier_connection_id, str(p.supplier_product_id).split(":")[0])  # v24.70: Printful/Printify ids are '<product>:<variant>'
         g = groups.get(key)
         opts = [x.strip() for x in p.title.split(" / ")[1:]]
         v = {"id": p.id, "a": opts[0] if opts else "", "b": opts[1] if len(opts) > 1 else "", "price_usd": item["price_usd"], "stock": item["stock"]}
+        hx = colour_hex(v["a"]) if PP.ptype_of(p) in ("tshirt", "hoodie", "tote") and "/shop/mockup/" in (p.image_url or "") else ""
+        if hx:
+            v["img"] = p.image_url.split("?")[0] + "?c=" + hx  # the drawn picture in the colour the buyer picks
         if g is None:
             g = dict(item)
             g["title"] = _base_title(p.title)

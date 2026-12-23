@@ -239,6 +239,49 @@ def online_mode(env_vars: dict, args: set) -> bool:
     return bool(saved_setting(env_vars, "host_repo") and saved_setting(env_vars, "host_render_url"))
 
 
+def local_version() -> str:
+    import re
+    try:
+        m = re.search(r'VERSION\s*=\s*"([^"]+)"', (API / "app" / "version.py").read_text(encoding="utf-8"))
+        return m.group(1) if m else ""
+    except OSError:
+        return ""
+
+
+def wait_for_render(env: dict, say, max_s: int = 600) -> bool:
+    """v24.75: Render needs 2-6 minutes to build after a push and answers 503 meanwhile. Do not open the private link (or say 'all online') before the server
+    runs THIS version, otherwise the person lands on an error page. Gives up after max_s and says so."""
+    import json
+    import urllib.request
+    base = (saved_setting(env, "host_render_url") or "").rstrip("/")
+    want = local_version()
+    if not base:
+        return True
+    say("   Render ka naya build ready hone ka intezaar (503 aaye to normal hai)...")
+    start, last = time.time(), ""
+    while time.time() - start < max_s:
+        try:
+            with urllib.request.urlopen(base + "/health", timeout=15) as r:
+                v = str(json.loads(r.read().decode("utf-8", "replace")).get("version", ""))
+            if v and (v == want or not want):
+                say(f"   Render par v{v} chal raha hai.")
+                return True
+            last = f"abhi v{v or '?'} chal raha hai"
+        except Exception as e:  # 503 while building, timeouts while waking
+            last = type(e).__name__
+            try:  # v24.76: a 503 from the new code still names its version
+                v = str(json.loads(e.read().decode("utf-8", "replace")).get("version", ""))  # type: ignore[attr-defined]
+                if v and v == want:
+                    say(f"   Render par naya code (v{v}) chal raha hai, par database jawab nahi de raha (503). Neon quota / DATABASE_URL dekho.")
+                    return True
+                last = f"abhi v{v or '?'} chal raha hai (503)"
+            except Exception:
+                pass
+        time.sleep(10)
+    say(f"   Render ne {max_s // 60} minute mein jawab nahi diya ({last}). Build chal raha ho sakta hai: 5 minute baad link kholo ya Render > Logs dekho.")
+    return False
+
+
 def run_online(py: Path, env: dict, dd: Path) -> bool:
     """Start the local app only to sync, open the private link, stop it. True when done; False = fall back to the normal local app."""
     import json
@@ -248,7 +291,10 @@ def run_online(py: Path, env: dict, dd: Path) -> bool:
     say("[4/4] Sab kuch pehle se online hai (Render + Vercel). Is computer par kuch chalega nahi:")
     say("      sirf naya version online bhej kar tumhara private link khol dunga, phir ye band ho jayega.")
     proc = subprocess.Popen([str(py), "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(free_port()), "--log-level", "warning"], cwd=str(API), env=env)
-    shown = 0
+    try:  # v24.75: the saved log still holds the PREVIOUS run's lines (old version numbers, old backups): do not print those as if they were new
+        shown = len(json.loads(saved_setting(env, "launch_log") or "[]"))
+    except ValueError:
+        shown = 0
     try:
         for i in range(1200):  # up to 20 minutes: a Render rebuild takes 2-6
             if result.exists():
@@ -261,6 +307,8 @@ def run_online(py: Path, env: dict, dd: Path) -> bool:
                     lines = json.loads(saved_setting(env, "launch_log") or "[]")
                 except ValueError:
                     lines = []
+                if len(lines) < shown:  # the app started a fresh log
+                    shown = 0
                 for item in lines[shown:]:
                     say("   " + str(item[1] if isinstance(item, (list, tuple)) and len(item) > 1 else item)[:200])
                 shown = max(shown, len(lines))
@@ -277,9 +325,10 @@ def run_online(py: Path, env: dict, dd: Path) -> bool:
         if not d.get("url"):
             say("Private link nahi bana (Start abhi poora nahi hua?): normal local mode mein chala raha hun.")
             return False
+        render_ok = wait_for_render(env, say)
         say("")
         say("=" * 60)
-        say("  Sab online hai. Is computer par ab kuch nahi chal raha.")
+        say("  Sab online hai. Is computer par ab kuch nahi chal raha." if render_ok else "  DHYAN: Render abhi jawab nahi de raha (site khul nahi sakti). Is computer par kuch nahi chal raha.")
         say(f"  Dukaan (public):   {d.get('site') or '-'}")
         say("  Admin (private):   browser mein khul raha hai (link kisi ko mat do)")
         if d.get("admin_password"):

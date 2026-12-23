@@ -168,3 +168,21 @@ def reset_pod(db: Session, cfg) -> dict:
     event(db, "pod", f"POD reset: {len(can)} products hataye, {hidden} (order/manual wale) chhupaye, {n_des} designs aur {n_items} items saaf, {closed} purane alerts band. Backup: {name or 'nahi'}", "warn")
     db.commit()
     return {"removed": len(can), "hidden": hidden, "designs": n_des, "items": n_items, "alerts": closed, "backup": name}
+
+
+RESET_FLAG = "pod_reset_v2470_done"
+
+
+def reset_once(db: Session, cfg) -> dict:
+    """v24.70: on the first start of this version the POD framework starts from zero (owner asked: old listings out, POD works fresh).
+    Runs exactly once (flag), backup first, rows with orders/manual are only hidden. Nothing happens on a brand-new empty install except setting the flag."""
+    from . import settings_service as S
+    if S.get(db, RESET_FLAG, "") == "1":
+        return {"done": False}
+    S.set_value(db, RESET_FLAG, "1")
+    has = db.query(Product).filter(Product.kind == "pod").count() or db.query(Design).count()
+    db.commit()
+    if not has:
+        return {"done": False, "empty": True}
+    res = reset_pod(db, cfg)
+    return {"done": True, **(res if isinstance(res, dict) else {})}

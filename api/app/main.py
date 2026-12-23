@@ -66,6 +66,18 @@ def create_app(cfg: Config | None = None, runtime: Runtime | None = None) -> Fas
                 log.info("POD products re-labelled kind=pod: %s", _n)
         except Exception as _e:  # never block start-up
             log.warning("pod kind backfill skipped: %s", _e)
+        try:
+            if os.getenv("CHEAPEDEAL_ONLINE_FILE"):  # v24.75: this PC only syncs to Render; the POD data lives on the server, which does its own one-time reset
+                raise RuntimeError("sync-only local app")
+            from .services import pod_relist as _pr
+            with database.session() as _s:
+                _r = _pr.reset_once(_s, cfg)
+                _s.commit()
+            if _r.get("done"):
+                log.warning("v24.70: POD framework reset once (fresh start)")
+        except Exception as _e:  # never block start-up
+            if "sync-only" not in str(_e):
+                log.warning("POD one-time reset skipped: %s", _e)
         _diag.install(database, cfg.app_env)
         log.info("App start: env=%s, database=%s", cfg.app_env, "postgres" if cfg.database_url.startswith("postgres") else "sqlite")
         from contextlib import AsyncExitStack
@@ -318,7 +330,7 @@ def create_app(cfg: Config | None = None, runtime: Runtime | None = None) -> Fas
             with database.session() as s:
                 s.execute(text("SELECT 1"))
         except Exception as e:
-            return JSONResponse({"ok": False, "db": str(e)[:100]}, status_code=503)
+            return JSONResponse({"ok": False, "db": str(e)[:100], "version": VERSION}, status_code=503)  # v24.76: version even when the DB is down, so the launcher can tell the new code is live
         out = {"ok": True, "version": VERSION}
         if schema:
             import time as _t

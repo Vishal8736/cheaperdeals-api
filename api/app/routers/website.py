@@ -32,7 +32,7 @@ def website_page(request: Request, db: Session = Depends(get_db)):
     return page(request, db, "website.html", v=vals, orders=orders, base=base, drafts=drafts, live=shop.sellable(db).count(),
                 listed=db.query(Product).filter(Product.listing_status == "listed").count(), subs=db.query(Subscriber).count(),
                 methods=[(m, payments.LABELS[m], m in on, payments.ready(db, m)) for m in payments.ALL], active=payments.enabled(db),
-                rzp=bool(shop.read_secret(db, "razorpay_key_secret_enc")),
+                rzp=bool(shop.read_secret(db, "razorpay_key_secret_enc")), stripe_ok=bool(shop.read_secret(db, "stripe_secret_enc")), pp_ok=bool(shop.read_secret(db, "paypal_secret_enc")),
                 currencies=shop.allowed_currencies(db), cj_balance=S.get(db, "cj_balance_last", ""),
                 shop_open=shop.get(db, "shop_on").lower() not in ("false", "0", "no", "off"), self_ping=bool(cfg.keepalive_url.startswith("https://")))
 
@@ -62,13 +62,15 @@ async def save_settings(request: Request, db: Session = Depends(get_db)):
     S.set_value(db, "shop_currency", default if default in codes else codes[0])
     S.set_value(db, "shop_countries", ",".join(c.strip().upper()[:2] for c in f.get("shop_countries", "").split(",") if c.strip()) or "US")
     S.set_value(db, "shop_on", "true" if f.get("shop_on") else "false")
-    for k in ("razorpay_key_id", "upi_vpa", "upi_name"):
+    for k in ("razorpay_key_id", "upi_vpa", "upi_name", "paypal_client_id"):
         if k in f:
             S.set_value(db, k, f[k][:200])
-    for form_key, store_key in (("razorpay_key_secret", "razorpay_key_secret_enc"), ("razorpay_webhook_secret", "razorpay_webhook_secret_enc")):
+    for form_key, store_key in (("razorpay_key_secret", "razorpay_key_secret_enc"), ("razorpay_webhook_secret", "razorpay_webhook_secret_enc"),
+                                   ("stripe_secret", "stripe_secret_enc"), ("stripe_webhook_secret", "stripe_webhook_secret_enc"), ("paypal_secret", "paypal_secret_enc")):
         if f.get(form_key):
             shop.save_secret(db, store_key, f[form_key])
     chosen = [m for m in payments.ALL if form.get("method_" + m)]
+    S.set_value(db, "paypal_sandbox", "1" if form.get("paypal_sandbox") else "0")
     S.set_value(db, "shop_methods", ",".join(chosen) or "manual")
     shop.drop_cache()
     db.commit()

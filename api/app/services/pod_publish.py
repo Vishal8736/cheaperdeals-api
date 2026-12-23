@@ -179,13 +179,28 @@ def _markup(db: Session) -> Decimal:
         return Decimal("2.2")
 
 
+def cheap_markup(db: Session) -> Decimal:
+    """v24.70: POD shop is the cheapest-with-thin-profit kind (US/foreign buyers): % added on the supplier cost (default 20)."""
+    try:
+        return max(Decimal("5"), Decimal(S.get(db, "pod_cheap_pct", "") or "20"))
+    except Exception:
+        return Decimal("20")
+
+
+def pod_min_margin(db: Session) -> Decimal:
+    try:
+        return max(Decimal("1"), Decimal(S.get(db, "pod_min_margin", "") or "8"))
+    except Exception:
+        return Decimal("8")
+
+
 def _bring_to_store(db: Session, rt, conn: Connection, item: PodItem, design: Optional[Design] = None, cfg=None) -> None:
     """Import what the supplier just created and list it (margin guard + real cost check included)."""
     from . import autocatalog, catalog
     try:
         adapter = rt.supplier_for(conn.id)
         items = [i for i in catalog.search(db, rt, conn.id, item.title, 1, 50) if item.title.lower()[:30] in i.title.lower() or item.provider_ref in i.supplier_product_id]
-        res = catalog.import_items(db, rt, conn.id, {i.supplier_product_id for i in items}, item.title, 1, items=items)
+        res = catalog.import_items(db, rt, conn.id, {i.supplier_product_id for i in items}, item.title, 1, items=items, markup_pct=cheap_markup(db))
         made = res["products"]
         if not made:
             item.error = "Supplier ne product bana diya; store mein abhi dikha nahi (agli baar import hoga)." if not res["skipped"] else ""
@@ -204,6 +219,13 @@ def _bring_to_store(db: Session, rt, conn: Connection, item: PodItem, design: Op
                 p.description = pod_copy.description(item.ptype, design.text, design.niche, "Shipping keemat mein shamil hai." if ship_mode(db) == "free" else "")
             if pic:
                 p.image_url = pic[:600]  # our own drawn picture of the product (the supplier's thumbnail is just the flat design)
+            p.min_margin_pct = pod_min_margin(db)  # thin profit on purpose: the global 20% floor must not hide cheap POD items
+            from . import pod_reviewer
+            rv_ok, rv_why = pod_reviewer.review(db, p, design, cfg)
+            if not rv_ok:
+                p.listing_status, p.active, p.hidden_reason = "draft", False, "review: " + rv_why[:150]
+                why = why or ("Reviewer ne roka: " + rv_why)
+                continue
             ok, reason = autocatalog._activate(db, rt, adapter, p)
             listed += 1 if ok else 0
             why = why or reason

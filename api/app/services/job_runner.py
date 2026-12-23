@@ -19,7 +19,7 @@ from . import sync as Y
 from .agents import track
 
 JOB_AGENT = {"process_pending": "router", "intake_sweep": "sweeper", "tracking_sync": "tracking",
-             "stock_price_sync": "stock", "reconcile": "reconciler", "strategy_run": "strategist", "maintenance": "reporter", "price_watch": "scout", "heartbeat": "reporter", "playbook_run": "playbook", "ai_review": "advisor", "shop_watch": "shop", "catalog_run": "catalog", "affiliate_run": "affiliate", "earnings_run": "affiliate", "pod_run": "pod", "pod_manager_run": "podmgr", "pod_care_run": "podcare", "ebook_run": "ebook", "browser_run": "browser", "traffic_run": "traffic", "support_run": "support", "video_run": "video", "ads_run": "ads"}
+             "stock_price_sync": "stock", "reconcile": "reconciler", "strategy_run": "strategist", "maintenance": "reporter", "price_watch": "scout", "heartbeat": "reporter", "playbook_run": "playbook", "ai_review": "advisor", "shop_watch": "shop", "catalog_run": "catalog", "affiliate_run": "affiliate", "earnings_run": "affiliate", "pod_run": "pod", "pod_manager_run": "podmgr", "pod_care_run": "podcare", "ebook_run": "ebook", "browser_run": "browser", "traffic_run": "traffic", "support_run": "support", "video_run": "video", "ads_run": "ads", "site_watch_run": "siteauditor", "store_agents_run": "storeagents"}
 
 
 def run_job(db: Session, rt, job: str, trigger: str = "scheduler") -> dict:
@@ -104,6 +104,20 @@ def run_job(db: Session, rt, job: str, trigger: str = "scheduler") -> dict:
                 run.done(0, "Paused")
             else:
                 run.done(int(res["fixed"]), f"{res['listed']} POD product dekhe, {res['bad']} mein margin dikkat, {res['fixed']} ki keemat sudhari, {res['errors']} listing fail")
+        elif job == "site_watch_run":
+            from . import site_watch
+            res = site_watch.run(db, rt.cfg)
+            if res["guard"]["fix"]:  # v24.71: security gaps also go to Telegram (once a day)
+                try:
+                    rt.alert(db, level="warn", source="site_guard", message="Security sudhaar: " + "; ".join(res["guard"]["fix"])[:600],
+                             dedupe_key="guard-" + str(abs(hash(tuple(res["guard"]["fix"])))), dedupe_hours=24)
+                except Exception:
+                    pass
+            run.done(res["audit"]["hidden"], f"{res['audit']['checked']} listings dekhi, {res['audit']['hidden']} hata di; security: {len(res['guard']['fix'])} sudhaar")
+        elif job == "store_agents_run":
+            from . import store_agents
+            res = store_agents.run(db, rt.cfg)
+            run.done(res["seo"] + res["priced"], f"{res['seo']} descriptions, {res['priced']} keematein, backup {res['backup']}")
         elif job == "pod_care_run":
             from . import pod_care
             res = pod_care.run(db, rt, rt.cfg)

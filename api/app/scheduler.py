@@ -17,6 +17,8 @@ SCHEDULE = {
     "pod_run": (1800, 60),
     "pod_manager_run": (3600, 130),
     "pod_care_run": (6 * 3600, 150),
+    "site_watch_run": (6 * 3600, 240),
+    "store_agents_run": (6 * 3600, 300),
     "ebook_run": (3600, 70),
     "browser_run": (120, 35),
     "traffic_run": (3600, 90),

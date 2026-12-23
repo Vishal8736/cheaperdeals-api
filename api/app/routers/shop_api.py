@@ -69,14 +69,14 @@ def design_png(token: str, p: str = "", db: Session = Depends(get_db)):
 
 
 @router.get("/mockup/{token}/{ptype}.jpg")
-def mockup_jpg(token: str, ptype: str, db: Session = Depends(get_db)):
+def mockup_jpg(token: str, ptype: str, c: str = "", db: Session = Depends(get_db)):
     """A drawn picture of the product with the design on it (not a photo)."""
     from ..models import Design
     from ..services import pod_art, pod_designer, pod_publish
     d = db.query(Design).filter(Design.token == token[:32]).first() if token.isalnum() else None
     if d is None or ptype not in pod_publish.PRODUCT_TYPES:
         raise HTTPException(404)
-    return Response(pod_art.mockup(pod_designer.png_of(d), ptype, d.palette), media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400", "X-Robots-Tag": "noindex"})
+    return Response(pod_art.mockup(pod_designer.png_of(d), ptype, d.palette, c[:6]), media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400", "X-Robots-Tag": "noindex"})
 
 
 @router.get("/go/{pid:int}")
@@ -180,6 +180,47 @@ async def utr(token: str, request: Request, db: Session = Depends(get_db)):
     except Exception:
         pass
     return {"ok": True}
+
+
+@router.post("/stripe/webhook")
+async def stripe_webhook(request: Request, background: BackgroundTasks, db: Session = Depends(get_db)):
+    """Stripe -> us when a Checkout payment finished (works even if the customer closes the tab). Header Stripe-Signature."""
+    import time
+    raw = await request.body()
+    if not payments.stripe_event_ok(shop.read_secret(db, "stripe_webhook_secret_enc"), raw, request.headers.get("stripe-signature", ""), time.time()):
+        raise HTTPException(status_code=401, detail="Bad signature")
+    try:
+        ev = json.loads(raw)
+        obj = ev["data"]["object"]
+    except (ValueError, KeyError, TypeError):
+        return {"ok": True, "ignored": "not a session event"}
+    if ev.get("type") not in ("checkout.session.completed", "checkout.session.async_payment_succeeded") or obj.get("payment_status") != "paid":
+        return {"ok": True, "ignored": ev.get("type", "")}
+    so = db.query(ShopOrder).filter(ShopOrder.pay_ref == str(obj.get("id", "")), ShopOrder.pay_mode == "stripe").first()
+    if so is None:
+        return {"ok": True, "ignored": "unknown order"}
+    if int(obj.get("amount_total", 0)) != payments.minor(so.total, so.currency) or str(obj.get("currency", "")).upper() != so.currency.upper():
+        request.app.state.rt.alert(db, level="error", source="website", message=f"{shop.number(so)}: Stripe ki amount order se match nahi hui. Order roka gaya, check karo.", dedupe_key=f"shop-amt-{so.id}")
+        return {"ok": False, "ignored": "amount mismatch"}
+    _finish(request, background, db, so, str(obj.get("payment_intent") or obj.get("id", "")))
+    return {"ok": True}
+
+
+@router.post("/orders/{token}/paypal")
+async def paypal_return(token: str, request: Request, background: BackgroundTasks, db: Session = Depends(get_db)):
+    """The customer came back from PayPal: we capture the order ourselves (id from our DB) and only then mark it paid."""
+    if shop.rate_limited(_who(request) + ":paypal", 12):
+        return JSONResponse({"error": "Thoda ruko."}, status_code=429)
+    so = db.query(ShopOrder).filter(ShopOrder.token == token, ShopOrder.pay_mode == "paypal").first()
+    if so is None or not so.pay_ref:
+        raise HTTPException(status_code=404, detail="Order nahi mila")
+    if so.status != "pending":
+        return {"ok": True, "number": shop.number(so)}
+    ok, info = payments.paypal_capture(db, so)
+    if not ok:
+        log.warning("paypal capture %s: %s", shop.number(so), info)
+        return JSONResponse({"error": "PayPal payment poori nahi hui. Paisa kat gaya ho to order number ke saath humein batao: " + shop.number(so)}, status_code=400)
+    return {"ok": _finish(request, background, db, so, info), "number": shop.number(so)}
 
 
 @router.post("/razorpay/webhook")

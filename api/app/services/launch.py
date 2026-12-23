@@ -409,7 +409,7 @@ def remote_version(url: str, tries: int = 3, timeout: int = 20) -> str:
     for i in range(max(1, tries)):
         try:
             r = C.client().get(url.rstrip("/") + "/health", timeout=timeout)
-            v = str(r.json().get("version", "")) if r.status_code == 200 else ""
+            v = str(r.json().get("version", ""))  # v24.76: any status - a 503 (database down) still carries the version
             if v:
                 return v
         except (httpx.HTTPError, ValueError, AttributeError):
@@ -906,10 +906,16 @@ def auto_sync(session_factory, wait_s: int = 15) -> str:
                 break
             SLEEP(wait_s)
         if not rv:
-            log.info("auto-sync: Render server jawab nahi de raha, abhi update nahi kiya", extra={"cat": "launch"})
-            return "server unreachable"
+            # v24.76: a server that stays dead (database down, crash loop) must still get the new code - otherwise the fix can never reach it.
+            # Push at most every 6 hours so a slow build is not restarted again and again.
+            if _recently(db, "unreach_push_ts"):
+                log.info("auto-sync: Render server jawab nahi de raha, code kuch der pehle hi bheja tha - intezaar", extra={"cat": "launch"})
+                return "server unreachable"
+            S.set_value(db, "unreach_push_ts", str(time.time()))
+            db.commit()
+            log.info("auto-sync: Render server jawab nahi de raha - naya code phir bhi bhej raha hun (shayad wahi kharab hai)", extra={"cat": "launch"})
         here, was = gitpush.fingerprint(), S.get(db, "host_pushed_hash", "")
-        code_due = rv != VERSION or bool(was and was != here)
+        code_due = rv != VERSION or bool(was and was != here)  # rv "" (server dead) counts as different
         gh_note = ""
         if not code_due and hostcli.status("github")["logged_in"]:  # v24.42: the Render copy is current, but is the one on GitHub? (old commit)
             try:
@@ -946,7 +952,7 @@ def auto_sync(session_factory, wait_s: int = 15) -> str:
         S.set_value(db, "launch_ts", str(time.time()))
         S.set_value(db, "launch_log", "[]")
         db.commit()
-        _log(db, (gh_note + ". " if gh_note else "") + f"Naya version mila (yahan v{VERSION}, Render par v{rv}): apne aap sab jagah update kar raha hun...", "warn")
+        _log(db, (gh_note + ". " if gh_note else "") + (f"Naya version mila (yahan v{VERSION}, Render par v{rv}): apne aap sab jagah update kar raha hun..." if rv != VERSION else f"Code badla hai (version v{VERSION} hi hai): apne aap sab jagah update kar raha hun..."), "warn")
         if code_due:
             _push_code(db, session_factory, backend)
         if site_due or code_due:

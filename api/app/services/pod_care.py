@@ -9,6 +9,7 @@ Every run (every 6 hours, a few small steps, each capped so it is gentle on the 
 from __future__ import annotations
 
 import json
+import logging
 from datetime import timedelta
 
 from sqlalchemy import func
@@ -87,6 +88,24 @@ def hide_dead(db: Session) -> int:
     return n
 
 
+def _review_live(db: Session, cfg=None) -> int:
+    try:
+        from . import pod_reviewer
+        return pod_reviewer.audit_live(db, cfg)["hidden"]
+    except Exception as e:  # never break POD care
+        logging.getLogger(__name__).warning("live review skipped: %s", e)
+        return 0
+
+
+def _autopilot(db: Session) -> dict:
+    try:
+        from . import pod_autopilot
+        return pod_autopilot.run(db)
+    except Exception as e:
+        logging.getLogger(__name__).warning("autopilot skipped: %s", e)
+        return {}
+
+
 def relist_drafts(db: Session, rt) -> int:
     """v24.55: POD products stuck as drafts because their first activation failed (supplier lookup) get listed from the cost saved at import.
     Products hidden for not selling (older than pod_hide_dead_days) and manual ones are left alone."""
@@ -101,6 +120,9 @@ def relist_drafts(db: Session, rt) -> int:
                                       Product.supplier_price > 0).order_by(Product.id).limit(200).all():
         b = born(p)
         if cut is not None and b is not None and b < cut:
+            continue
+        from . import pod_reviewer
+        if pod_reviewer.rules(db, p, None, None):  # v24.70: a draft that fails the review is not listed
             continue
         try:
             ok, _ = autocatalog._activate(db, rt, rt.supplier_for(p.supplier_connection_id), p)
@@ -164,7 +186,7 @@ def run(db: Session, rt=None, cfg=None) -> dict:
         return {"paused": True}
     from . import catalog as _cat
     _cat.backfill_pod_kind(db)
-    res = {"unstuck": unstick(db), "tagged": tag_types(db), "compacted": compact_designs(db), "hidden": hide_dead(db), "relisted": relist_drafts(db, rt), "alerts_closed": clean_alerts(db), "orders_waiting": waiting_orders(db), "dupes_hidden": _guard(db), "titles_fixed": repair_titles(db)}
+    res = {"unstuck": unstick(db), "tagged": tag_types(db), "compacted": compact_designs(db), "hidden": hide_dead(db), "relisted": relist_drafts(db, rt), "alerts_closed": clean_alerts(db), "orders_waiting": waiting_orders(db), "dupes_hidden": _guard(db), "titles_fixed": repair_titles(db), "reviewed": _review_live(db, cfg), "autopilot": _autopilot(db)}
     S.set_value(db, "pod_care_report", json.dumps({**res, "at": utcnow().isoformat(timespec="seconds")}))
     if res["hidden"]:
         event(db, "podcare", f"{res['hidden']} POD product ({_int(db, 'pod_hide_dead_days', 45)}+ din se bina bikri) shop se hataye gaye (draft; wapas listed kar sakte ho).", "info")

@@ -732,3 +732,52 @@ Request (Hinglish): "ak agent add kar do jo internet se search kar ke pasand kar
 ## v24.69 — Listing Guard bug found on the live system
 Request: "latest update aane ke baad is project me kya kya hua hai pura batao" → live MCP check showed Listing Guard (v24.66) hid 200 of 278 POD rows in one run ("ek hi design 200 baar dobara listed").
 Cause: the guard keyed listings by the whole `supplier_product_id`, which for Printful/Printify is "<product id>:<variant id>", so every colour/size looked like a separate listing of the same design. Fix: key = connection + the part before ":"; guard-hidden rows now carry hidden_reason="listing_guard"; `restore_variants` re-lists plain hidden (draft+inactive, no reason, not auto_hidden, not manual) variants whose sibling is on the shop. Lesson: my fixture used one supplier_product_id for all variants, unlike the real connector.
+
+## v24.70 - defaults, grouping fix, Listing Reviewer, cheap US pricing, Site Auditor/Guard, one-time POD reset
+Owner's request (Hinglish, summarised): tick every POD setting by default; fix bugs and features not visible; remove website products that show only a design and no product; review every listing before upload; stronger security/management and more agents; more free POD platform connectors; category-wise products (wallpaper, wall mirror/glass print ...); cheapest prices with low profit for US/foreign buyers, not India; remove current POD listings and let POD start fresh on first start of the update.
+- `pod_types` blank/missing now means ALL types (`pod_designer._types`); ticking a subset still works.
+- BUG fixed: `shop.group_variants` keyed on the whole supplier_product_id ('<product>:<variant>' for Printful/Printify), so variants never grouped. Now keyed on the part before ':'.
+- `services/pod_reviewer.py`: rules (own /shop/mockup picture when the server has an https address, real supplier product, price/margin, title, text) + AI verdict when a provider is connected. Runs in `_bring_to_store`, in `pod_care.relist_drafts` and (rules only) over live listings in `pod_care.run`. Failing listings are hidden drafts with `hidden_reason` "review: ...".
+- Pricing: POD imports use `pod_cheap_pct` (default 20% on supplier cost) and per-product `min_margin_pct` = `pod_min_margin` (default 8) so the global 20% floor does not hide them.
+- `services/site_watch.py` (Site Auditor hides listings with no image / no price / below cost / duplicates; Site Guard reports weak security set-up and changes nothing); job `site_watch_run` every 6 h.
+- `pod_relist.reset_once`: one-time, backup-first POD reset on the first start (flag `pod_reset_v2470_done`); empty installs only set the flag.
+- Storefront: departments (Clothing, Drinkware, Accessories, Wall art, Home) and a price sort; `app.js` copied into storefront-sites/shop, storefront-sites/content, storefront-only (they were stale since v24.61: no variant chooser).
+- NOT done: new POD platform connectors (Gelato, Prodigi ...). Their APIs could not be read or tested from here, and guessed order/publish code would be worse than none.
+
+## v24.71 - colour pictures, product-page details, Store Agents, security alerts
+Owner: "do all of the listed items except option 5 of the code list (video/ads draft cap)".
+- Mockup route takes `?c=<hex>`; `shop.group_variants` gives each T-shirt/hoodie/tote colour variant its own drawn picture (`img`); storefront modal shows it. Gallery of several photos NOT built.
+- Product page: bullet features (cut from the real description only), delivery estimate, trust line. NO fake MRP/discount was added on purpose (a made-up "was" price is misleading); real strike-through needs a stored previous price.
+- `services/store_agents.py` job `store_agents_run` (6 h): SEO opening line, Price Watch (POD price vs cheap rule, loss floor), Returns Watch, Backup Check (sqlite integrity_check of the newest backup).
+- Site Guard findings also go to Telegram via `rt.alert` (once a day per same finding set); memory MB in its event.
+- Refund/Shipping pages got a made-to-order paragraph. Sales-tax text NOT added (checkout does not collect tax; stating otherwise would be false).
+- Already existed, so not rebuilt: login lockout (10 min after repeated failures), Support agent (tracking-status replies), opt-in category-level Trending niche, Render's own health-check rollback. Not done: Gelato/Prodigi connectors (no docs/keys), short domain (owner's choice), profiling of the slow dashboard.
+
+## v24.72 - POD Autopilot
+Owner: make POD more autonomous/advanced ("fully autonomous"). `services/pod_autopilot.py` (setting `pod_autopilot`, default ON, decisions in the live feed, run by `pod_care.run` every 6 h): pauses a product type for 3 days after 4 straight "not found at supplier" failures (so ticking all types cannot burn the daily quota); sales (last 30 d) give types a head start in `pod_agent.pick_type` and every 3rd design goes to the niche that really sold; `pod_daily` auto-tuned within 2..8 from the 3-day error rate. Not verified against real suppliers.
+
+## v24.73 - Stripe + PayPal checkout
+Owner: check checkout/payment/cart end to end and build in whatever a payment API offers (incl. Printful payment).
+Audit: cart/quote/order/track/refund/ticket/review already existed; payment methods were manual, UPI, Razorpay only (India-centric) - no card/wallet route for US buyers.
+- Stripe Checkout (hosted page: cards, Apple/Google Pay, all currencies): session created server-side with the server-priced total; webhook `/shop/stripe/webhook` verified by Stripe-Signature (HMAC, 5 min replay window), amount+currency checked, idempotent via mark_paid; refund through /v1/refunds.
+- PayPal Orders v2: order created server-side, customer approves on PayPal, comes back to `/?pp=<token>`; the server captures the order id stored in OUR database (never the browser's), checks COMPLETED + amount + currency; refund via captures/refund; sandbox tick box. If the customer never returns, the order stays pending (no PayPal webhook yet).
+- Settings on the Website page; secrets sealed like Razorpay's. Both need an https website address (the page origin).
+- Printful/Printify "payment": nothing to build - Printful confirms with `confirm=true` and charges the payment method saved in the owner's Printful account; Printify charges its balance/card. The shop only sends a supplier order after the customer's payment is marked paid. The owner must keep a payment method on file there.
+- Not built: coupons/discount codes, abandoned-cart mails, sales tax. Not tested against real Stripe/PayPal accounts (mock transport only).
+
+## v24.74 - storefront bugs + UI features
+Owner: "store website: no bugs, many UI features, all buttons advanced/dynamic". Tested in a real Chromium against a mocked API (30 products + a grouped one).
+Fixed: grouped products showed the FIRST variant's price after "From" (now the lowest, "From" only when prices differ); sold-out items could still be added (now a Sold out badge/disabled button); search ignored the description and re-rendered on every key (now debounced, synced between the desktop and mobile boxes); big catalogs rendered every card at once (now 24 + "Show more"); checkout fields had no autocomplete hints; modal content could overflow sideways; price boxes lost focus on re-render (controls rebuilt only when their structure changes).
+Added: wishlist hearts + Saved filter, price min/max, in-stock filter, sort (featured/low/high/A-Z), result count + Clear filters, recently viewed, related products, quantity box, Share (native share or copy link), deep link #p=<id>, picture zoom, toast with "View cart" and cart pulse, free-shipping progress bar in the cart, cart sync across tabs, "/" focuses search, back-to-top.
+Tailwind CSS is precompiled: new UI uses inline styles or existing classes only. Not run on a phone or on the real deployed shop.
+
+## v24.75 - launcher fixes from the owner's Windows log (23 Dec)
+Seen in the log: (1) the launcher printed the PREVIOUS run's saved log lines (old version numbers, a 19 Dec backup) as if new; (2) it opened the private admin link and said "all online" while Render still answered 503 (new build running); (3) the one-time POD reset ran on the PC's own sqlite although the PC only syncs (the real POD data lives on Render, which does its own reset); (4) a harmless pydantic "lifespan" warning on every start; (5) the "Naya version mila (v24.69 / v24.69)" line was confusing when only the code hash differed.
+Fixes: old log lines skipped; `wait_for_render` (up to 10 min, polls /health for THIS version) before opening the link; reset skipped when CHEAPEDEAL_ONLINE_FILE is set (sync-only run); that one warning filtered; clearer messages. The 12x 503 lines were the later auto-sync probing Render during its build - expected, now explained in the log text.
+
+## v24.76 - Render 503: database reached over IPv6
+- Render logs showed `psycopg.OperationalError ... Network is unreachable` to an IPv6 Neon address since at least 21 Dec, so every DB call (and /health) returned 503.
+- `db.ipv4_args` resolves the DB host to IPv4 and passes it as libpq `hostaddr` (host name still used for TLS). Set `DB_FORCE_IPV4=0` to turn off. No IPv4 record = unchanged behaviour.
+- Not verified against the real Neon/Render accounts. Render's newest deploy was still the 19 Dec build (v24.69), so the code pushed on 23 Dec never deployed; cause (GitHub push / auto-deploy) not confirmed.
+- v24.76 (later): Gmail showed the real cause: Neon free 100 CU-hour monthly compute used up (19 Dec, also 29 Nov), so Neon refuses connections. Code now works with any Postgres incl. poolers (search_path is SET after connect, not sent as a start-up `options`); `scripts/db_copy.py OLD NEW` copies data (read-only on old). Render `DATABASE_URL` must be changed by the owner (new connection string needed; I cannot create the account). Not tested against a real Supabase.
+- v24.76 (launcher): auto_sync used to refuse to push when Render stayed 503, so a fix could never reach a dead server. Now it pushes anyway (max once per 6 h); /health 503 body carries `version`; launcher no longer says "Sab online hai" when Render did not answer.

@@ -780,21 +780,23 @@ def _lum(hexcol: str) -> float:
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
-def mockup(master: bytes, ptype: str, pal: str = "") -> bytes:
+def mockup(master: bytes, ptype: str, pal: str = "", garment: str = "") -> bytes:
     with HEAVY:
         try:
-            return _mockup(master, ptype, pal)
+            return _mockup(master, ptype, pal, garment)
         finally:
             trim_memory()
 
 
-def _mockup(master: bytes, ptype: str, pal: str = "") -> bytes:
+def _mockup(master: bytes, ptype: str, pal: str = "", garment: str = "") -> bytes:
     """A simple drawn product picture (1000x1000 JPEG) with the design on it. A plain illustration, NOT a photo of the real product."""
     from . import pod_publish as PP
     S = 1000
     cols = PALETTES.get(pal) or ["#888888"] * 5
     dark = sum(_lum(c) for c in cols[:3]) / 3 > 120  # bright art goes on a dark product
     base = "#1F2430" if dark else "#F4F1EA"
+    if len(garment) == 6 and all(c in "0123456789abcdefABCDEF" for c in garment):  # v24.71: the colour the customer picked
+        base = "#" + garment
     img = Image.new("RGB", (S, S), "#E9ECEF")
     d = ImageDraw.Draw(img)
     for y in range(S):

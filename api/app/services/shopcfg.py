@@ -19,7 +19,7 @@ DEFAULTS = {
     "shop_currencies": "USD,INR,EUR,GBP,AED,AUD,CAD",  # currencies a customer may pick (each needs an exchange rate: Strategy page)
     "shop_ship_flat": "4.99",  # USD
     "shop_free_over": "35",  # USD
-    "shop_methods": "manual",  # comma list: manual, upi, razorpay
+    "shop_methods": "manual",  # comma list: manual, upi, razorpay, stripe, paypal
     "shop_pay_note": "Order place karne ke baad hum aapko payment ka tarika email/WhatsApp par bhejenge. Payment aate hi order aage badhta hai.",
     "shop_countries": "US,IN,GB,CA,AU,AE",
     "shop_support_email": "",
@@ -28,6 +28,8 @@ DEFAULTS = {
     "shop_site_url": "",  # the website address (https://yourshop.vercel.app): used in links inside emails
     "shop_on": "true",
     "razorpay_key_id": "",
+    "paypal_client_id": "",
+    "paypal_sandbox": "0",
     "upi_vpa": "", "upi_name": "",
     "cj_min_balance": "20",
 }

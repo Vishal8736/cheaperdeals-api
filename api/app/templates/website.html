@@ -68,6 +68,13 @@
     <div><label class="f" for="w-ri">Key ID</label><input class="in" id="w-ri" name="razorpay_key_id" value="{{ v.razorpay_key_id }}" placeholder="rzp_live_..." autocomplete="off"></div>
     <div><label class="f" for="w-rs">Key Secret</label><input class="in" id="w-rs" name="razorpay_key_secret" type="password" autocomplete="new-password" placeholder="{{ 'saved' if rzp else '' }}"></div>
     <div class="sm:col-span-2"><label class="f" for="w-rw">Webhook secret (optional)</label><input class="in" id="w-rw" name="razorpay_webhook_secret" type="password" autocomplete="new-password"><span class="help" style="display:block">Webhook URL <code>{{ base }}/shop/razorpay/webhook</code>, event <b>payment.captured</b>.</span></div>
+    <div class="sm:col-span-2 border-t border-dashed border-[#D8DCD5] pt-3"><h3 class="display font-bold">Stripe (card, Apple Pay, Google Pay: duniya bhar ki currency)</h3></div>
+    <div><label class="f" for="w-ss">Secret key (sk_live_...)</label><input class="in" id="w-ss" name="stripe_secret" type="password" autocomplete="new-password" placeholder="{{ 'saved' if stripe_ok else '' }}"></div>
+    <div><label class="f" for="w-sw">Webhook signing secret (whsec_...)</label><input class="in" id="w-sw" name="stripe_webhook_secret" type="password" autocomplete="new-password"><span class="help" style="display:block">Stripe Dashboard > Developers > Webhooks: URL <code>{{ base }}/shop/stripe/webhook</code>, event <code>checkout.session.completed</code>. Bina webhook ke paisa kat jaye par order tab hi paid hoga jab customer wapas aaye.</span></div>
+    <div class="sm:col-span-2 border-t border-dashed border-[#D8DCD5] pt-3"><h3 class="display font-bold">PayPal</h3></div>
+    <div><label class="f" for="w-pc">Client ID</label><input class="in" id="w-pc" name="paypal_client_id" value="{{ v.paypal_client_id }}" autocomplete="off"></div>
+    <div><label class="f" for="w-ps">Secret</label><input class="in" id="w-ps" name="paypal_secret" type="password" autocomplete="new-password" placeholder="{{ 'saved' if pp_ok else '' }}"></div>
+    <div class="sm:col-span-2"><label><input type="checkbox" name="paypal_sandbox" {{ 'checked' if v.paypal_sandbox == '1' }}> Sandbox (sirf test, asli paisa nahi)</label></div>
     <div class="sm:col-span-2"><button class="btn btn-accent btn-sm">Save</button></div>
   </form>
   <div class="panel-b border-t border-dashed border-[#D8DCD5] flex flex-wrap gap-2">

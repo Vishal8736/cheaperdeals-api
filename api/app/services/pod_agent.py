@@ -48,7 +48,8 @@ def run(db: Session, rt, cfg) -> dict:
     todo = min(c["batch"], c["daily"] - made_today)
     now = utcnow()
     todo = min(todo, LIM.allowance(c["daily"], made_today, now.hour + now.minute / 60.0, c["batch"]))  # v24.54: spread the day's designs over 24 hours instead of a burst
-    types = [t for t in c["types"] if t in PP.PRODUCT_TYPES]
+    from . import pod_autopilot as AP
+    types = [t for t in c["types"] if t in PP.PRODUCT_TYPES and t not in AP.skipped(db)]  # v24.72: types the suppliers keep refusing rest for 3 days
     if not types:
         _note_once(db, "POD: koi product type chuna nahi, isliye design nahi bana (POD page par type chuno).")
         return {**res, "skipped": "koi product type chuna nahi"}
@@ -62,6 +63,9 @@ def run(db: Session, rt, cfg) -> dict:
             res["skipped"] = "supplier ne rate limit lagaya, baaki designs agli baar"
             break
         niche = trend_niche if (trend_niche and i == 0) else c["niches"][(db.query(Design).count()) % len(c["niches"])]
+        win = AP.winner_niche(db, c["niches"])
+        if win and not (trend_niche and i == 0) and (made_today + i) % 3 == 0:
+            niche = win  # v24.72: every third design goes to the niche that really sold
         from . import pod_finder as FD
         if FD.use_found(db, made_today + i + 1):
             t0 = pick_type(db, types)  # v24.68: a public-domain picture found on the internet instead of a made design (every other design by default)
@@ -120,7 +124,9 @@ def pick_type(db: Session, types: list[str]) -> str:
     for ptype, n in db.query(PodItem.ptype, func.count(PodItem.id)).group_by(PodItem.ptype).all():
         if ptype in counts:
             counts[ptype] = n
-    return min(types, key=lambda t: (counts[t], types.index(t)))
+    from . import pod_autopilot as AP
+    bonus = AP.type_bonus(db)
+    return min(types, key=lambda t: (counts[t] - bonus.get(t, 0), types.index(t)))
 
 
 PERMANENT = ("nahi mila", "stock mein nahi", "public link", "push nahi karta", "variants nahi", "provider nahi")
